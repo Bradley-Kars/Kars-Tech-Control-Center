@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useServers, useLocalStats, useFleetStats } from '../hooks';
 import { Card, CardSection } from '../components/ui/Card';
@@ -18,6 +18,12 @@ import {
   meshcentralGetFileManagerUrl,
   meshcentralGetProcesses,
   meshcentralGetSystemStats,
+  getDockerContainers,
+  getDisks,
+  getShares,
+  getProcesses,
+  getNetworkInterfaces,
+  getArrayInfo,
 } from '../lib/tauri-commands';
 import type { RemoteProcess, MeshSystemStats } from '../lib/types';
 import { EmbeddedTerminal } from '../components/terminal/EmbeddedTerminal';
@@ -156,9 +162,11 @@ function LocalDevice() {
           <Gauge size="base" value={mem} variant={mem > 85 ? 'danger' : mem > 60 ? 'warning' : 'success'} label="Memory" showValue loading={loading} />
         </Card>
         <Card padded>
-          <Gauge size="base" value={gpuUtil ?? 0} variant="info" label="GPU" showValue={gpuUtil != null} loading={loading} />
+          <Gauge size="base" value={gpuUtil ?? 0} variant="info" label={gpu?.type === 'igpu' ? 'iGPU' : 'GPU'} showValue={gpuUtil != null} loading={loading} />
           {gpuUtil == null && (
-            <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>No dGPU</p>
+            <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
+              {gpu ? (gpu.type === 'igpu' ? 'Integrated GPU' : (gpu.vendor ?? 'GPU detected')) : 'No GPU'}
+            </p>
           )}
         </Card>
         <Card padded>
@@ -247,10 +255,51 @@ function UnraidDevice() {
   const connected = !!server && stats?.connected !== false && stats != null;
   const mcEnrolled = !!server?.meshcentral_device_id;
 
+  // T5: in-page tabs (Docker / Storage / System / Network) — replaces the
+  // removed sidebar Services group. Data comes from the T1 transports.
+  type UnraidTab = 'docker' | 'storage' | 'system' | 'network';
+  const [tab, setTab] = useState<UnraidTab>('docker');
+  const [tabData, setTabData] = useState<unknown>(null);
+  const [tabLoading, setTabLoading] = useState(false);
+  const [tabError, setTabError] = useState<string | null>(null);
+  const [arrayState, setArrayState] = useState<string | null>(null);
+
+  const loadTab = useCallback(async (t: UnraidTab) => {
+    if (!server) return;
+    setTabLoading(true); setTabError(null); setTabData(null);
+    try {
+      if (t === 'docker') setTabData(await getDockerContainers(server.id));
+      else if (t === 'storage') setTabData({ disks: await getDisks(server.id), shares: await getShares(server.id) });
+      else if (t === 'system') setTabData(await getProcesses(server.id));
+      else if (t === 'network') setTabData(await getNetworkInterfaces(server.id));
+    } catch (e) {
+      setTabError(e instanceof Error ? e.message : 'Failed to load');
+    } finally {
+      setTabLoading(false);
+    }
+  }, [server]);
+
+  useEffect(() => {
+    if (!connected) return;
+    if (tab) loadTab(tab);
+  }, [tab, connected, loadTab]);
+
+  useEffect(() => {
+    if (!server) return;
+    getArrayInfo(server.id)
+      .then((r) => { if (r?.array_state) setArrayState(String(r.array_state)); })
+      .catch(() => {});
+  }, [server]);
+
   const cpu = stats?.cpu_usage ?? 0;
   const mem = stats?.memory_usage_pct ?? 0;
   const tempSensors = stats?.temperature_sensors as Array<{ name: string; value: number }> | undefined;
   const hottest = tempSensors?.length ? Math.max(...tempSensors.map((s) => s.value)) : (stats?.temp_avg ?? null);
+
+  // Probe-only state: host reachable but no SSH/API credentials → no live metrics.
+  const metricsAvailable = stats?.cpu_usage != null || stats?.memory_usage_pct != null;
+  const probeNote = typeof stats?.note === 'string' ? stats.note : null;
+  const latencyMs = typeof stats?.latency_ms === 'number' ? stats.latency_ms : null;
 
   const runPowerAction = async () => {
     if (!server || !confirmAction) return;
@@ -307,13 +356,6 @@ function UnraidDevice() {
       setProcLoading(false);
     }
   };
-
-  const serviceLinks = [
-    { id: 'docker', label: 'Docker', icon: '🐳', desc: 'Containers' },
-    { id: 'storage', label: 'Storage', icon: '💾', desc: 'Array & disks' },
-    { id: 'system', label: 'System', icon: '⚙', desc: 'Processes & logs' },
-    { id: 'network', label: 'Network', icon: '🌐', desc: 'Interfaces & Tailscale' },
-  ];
 
   return (
     <div className="space-y-6">
@@ -397,13 +439,36 @@ function UnraidDevice() {
         </Card>
       ) : (
         <>
+          {/* Honest state: reachable but no credentials → no live metrics */}
+          {connected && !metricsAvailable && (
+            <Card padded>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Badge variant="success" size="sm" dot pulsing>Reachable</Badge>
+                {latencyMs != null && (
+                  <span className="font-[var(--kts-font-mono)] text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
+                    {latencyMs}ms
+                  </span>
+                )}
+                <span className="text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
+                  {probeNote ?? 'Live metrics require SSH / Unraid API credentials.'}
+                </span>
+              </div>
+            </Card>
+          )}
+
           {/* Vitals */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Card padded>
-              <Gauge size="base" value={cpu} variant={cpu > 80 ? 'danger' : cpu > 50 ? 'warning' : 'success'} label="CPU" showValue loading={loading} />
+              <Gauge size="base" value={cpu} variant={cpu > 80 ? 'danger' : cpu > 50 ? 'warning' : 'success'} label="CPU" showValue={metricsAvailable} loading={loading} />
+              {connected && !metricsAvailable && (
+                <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>credentials needed</p>
+              )}
             </Card>
             <Card padded>
-              <Gauge size="base" value={mem} variant={mem > 85 ? 'danger' : mem > 60 ? 'warning' : 'success'} label="Memory" showValue loading={loading} />
+              <Gauge size="base" value={mem} variant={mem > 85 ? 'danger' : mem > 60 ? 'warning' : 'success'} label="Memory" showValue={metricsAvailable} loading={loading} />
+              {connected && !metricsAvailable && (
+                <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>credentials needed</p>
+              )}
             </Card>
             <Card padded>
               <Gauge
@@ -415,11 +480,17 @@ function UnraidDevice() {
                 loading={loading}
                 valueFormatter={hottest != null ? () => `${Math.round(hottest)}°C` : undefined}
               />
+              {connected && hottest == null && (
+                <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>no sensor access</p>
+              )}
             </Card>
             <Card padded>
               <div className="flex flex-col items-center justify-center h-full gap-2">
-                <Badge variant={stats?.array_state === 'Started' ? 'success' : 'warning'} size="sm">
-                  Array {stats?.array_state ?? '…'}
+                <Badge
+                  variant={(arrayState ?? stats?.array_state) === 'Started' ? 'success' : metricsAvailable ? 'warning' : 'info'}
+                  size="sm"
+                >
+                  Array {arrayState ?? stats?.array_state ?? (metricsAvailable ? '…' : 'unknown')}
                 </Badge>
                 <span className="text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
                   {stats?.hostname ?? server.hostname}
@@ -428,24 +499,43 @@ function UnraidDevice() {
             </Card>
           </div>
 
-          {/* Service shortcuts */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {serviceLinks.map((svc) => (
-              <Link key={svc.id} to={`/service/${svc.id}`} className="group">
-                <Card padded className="transition-all duration-[var(--kts-motion-fast)] group-hover:border-[var(--kts-brand-primary)] h-full">
-                  <div className="flex items-center gap-3">
-                    <span style={{ fontSize: '22px' }}>{svc.icon}</span>
-                    <div className="min-w-0">
-                      <p className="font-medium text-[var(--kts-text-primary)] group-hover:text-[var(--kts-brand-primary)] transition-colors" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
-                        {svc.label}
-                      </p>
-                      <p className="text-[var(--kts-text-tertiary)] truncate" style={{ fontSize: 'var(--kts-font-size-xs)' }}>{svc.desc}</p>
-                    </div>
-                  </div>
-                </Card>
-              </Link>
-            ))}
-          </div>
+          {/* In-page service tabs (Docker / Storage / System / Network) */}
+          <Card padded={false}>
+            <div className="px-4 py-3 border-b border-[var(--kts-border-default)] flex items-center gap-2 flex-wrap">
+              {([
+                ['docker', '🐳 Docker'],
+                ['storage', '💾 Storage'],
+                ['system', '⚙ System'],
+                ['network', '🌐 Network'],
+              ] as [UnraidTab, string][]).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className="btn"
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: 'var(--kts-font-size-xs)',
+                    borderRadius: '8px',
+                    whiteSpace: 'nowrap',
+                    background: tab === id ? 'var(--kts-brand-primary-bg)' : 'transparent',
+                    color: tab === id ? 'var(--kts-brand-primary)' : 'var(--kts-text-secondary)',
+                    border: '1px solid ' + (tab === id ? 'var(--kts-brand-primary)' : 'var(--kts-border-default)'),
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="p-4">
+              {tabLoading ? (
+                <p className="text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>Loading…</p>
+              ) : tabError ? (
+                <p className="text-[var(--kts-status-error)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>⚠ {tabError}</p>
+              ) : (
+                <UnraidTabBody tab={tab} data={tabData} />
+              )}
+            </div>
+          </Card>
 
           {/* System details */}
           <Card>
@@ -457,7 +547,7 @@ function UnraidDevice() {
                   ['Cores', stats?.cpu_cores != null ? `${stats.cpu_cores} cores / ${stats.cpu_threads ?? '—'} threads` : '—'],
                   ['Memory', stats?.memory_total_mb != null ? `${Math.round(stats.memory_used_mb ?? 0)} / ${Math.round(stats.memory_total_mb)} MB` : '—'],
                   ['Uptime', stats?.uptime ?? '—'],
-                  ['Array', stats?.array_state ?? '—'],
+                  ['Array', (arrayState ?? stats?.array_state) ?? '—'],
                 ].map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between py-2.5 gap-4">
                     <dt className="text-[var(--kts-text-secondary)]">{k}</dt>
@@ -465,6 +555,11 @@ function UnraidDevice() {
                   </div>
                 ))}
               </dl>
+              {connected && !metricsAvailable && probeNote && (
+                <p className="mt-3 pt-3 border-t border-[var(--kts-border-default)] text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
+                  {probeNote}
+                </p>
+              )}
             </CardSection>
           </Card>
         </>
@@ -669,4 +764,78 @@ function LaptopDevice() {
       </Modal>
     </div>
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Unraid in-page tab renderer — defensive against unknown shapes      */
+/* ------------------------------------------------------------------ */
+
+function UnraidTabBody({ tab, data }: { tab: string; data: unknown }) {
+  const empty = (
+    <p className="text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
+      No data returned for this tab.
+    </p>
+  );
+  if (data == null) return empty;
+
+  const renderRows = (rows: any[], cols: string[]) => (
+    <div className="overflow-x-auto">
+      <table className="w-full" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
+        <thead>
+          <tr className="text-left text-[var(--kts-text-tertiary)] border-b border-[var(--kts-border-default)]">
+            {cols.map((c) => (
+              <th key={c} className="py-2 pr-3 font-medium capitalize whitespace-nowrap">{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-b border-[var(--kts-border-default)]">
+              {cols.map((c) => (
+                <td key={c} className="py-1.5 pr-3 text-[var(--kts-text-secondary)] whitespace-nowrap">
+                  {String((r && r[c]) ?? '—')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  if (tab === 'storage') {
+    const d = data as { disks?: unknown; shares?: unknown };
+    const disks = Array.isArray(d.disks) ? d.disks : [];
+    const shares = Array.isArray(d.shares) ? d.shares : [];
+    return (
+      <div className="space-y-5">
+        <div>
+          <div className="kicker mb-2" style={{ fontSize: 'var(--kts-font-size-xs)' }}>Disks · {disks.length}</div>
+          {disks.length ? renderRows(disks, ['name', 'size', 'status', 'temp']) : empty}
+        </div>
+        <div>
+          <div className="kicker mb-2" style={{ fontSize: 'var(--kts-font-size-xs)' }}>Shares · {shares.length}</div>
+          {shares.length ? renderRows(shares, ['name', 'free', 'used']) : empty}
+        </div>
+      </div>
+    );
+  }
+
+  const anyData = data as Record<string, unknown>;
+  const arr: any[] = Array.isArray(data)
+    ? (data as any[])
+    : (Array.isArray(anyData.processes) ? anyData.processes
+      : Array.isArray(anyData.interfaces) ? anyData.interfaces
+      : Array.isArray(anyData.containers) ? anyData.containers
+      : []);
+
+  if (!arr.length) return empty;
+
+  const preferred =
+    tab === 'docker' ? ['name', 'state', 'status', 'image']
+    : tab === 'system' ? ['pid', 'name', 'cpu', 'mem', 'user']
+    : ['name', 'state', 'address', 'rx', 'tx'];
+  const present = preferred.filter((c) => arr.some((r) => r && r[c] !== undefined));
+  const cols = present.length ? present : Object.keys(arr[0] || {}).slice(0, 5);
+  return renderRows(arr.slice(0, 60), cols);
 }

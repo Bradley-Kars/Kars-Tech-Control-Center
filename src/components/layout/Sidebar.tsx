@@ -50,7 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Business',
     icon: '🧾',
     pages: [
-      { id: 'ticketing', path: '/ticketing', label: 'Ticketing', icon: '🧾', description: 'Tickets & invoices (MC-1 mock)' },
+      { id: 'ticketing', path: '/ticketing', label: 'Ticketing', icon: '🧾', description: 'KTS ticketing & customer operations' },
     ],
   },
   {
@@ -62,24 +62,6 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'unraid', path: '/device/unraid', label: 'Unraid Server', icon: '🗄', deviceType: 'unraid', description: 'home-server.tailf6d3b4.ts.net' },
       { id: 'phone', path: '/device/phone', label: 'Galaxy S24 Ultra', icon: '📱', deviceType: 'phone', description: 'bradleys-s24-ultra.tailf6d3b4.ts.net' },
       { id: 'ally', path: '/device/ally', label: 'ROG Ally', icon: '🎮', deviceType: 'handheld', description: 'lgbtally.tailf6d3b4.ts.net' },
-    ],
-  },
-  {
-    id: 'services',
-    label: 'Services',
-    icon: '⚙',
-    pages: [
-      { id: 'docker', path: '/service/docker', label: 'Docker', icon: '🐳', description: 'Container management' },
-      { id: 'storage', path: '/service/storage', label: 'Storage', icon: '💾', description: 'Array, disks, shares' },
-      { id: 'system', path: '/service/system', label: 'System', icon: '⚙', description: 'CPU, memory, processes' },
-      { id: 'network', path: '/service/network', label: 'Network', icon: '🌐', description: 'Interfaces, Tailscale' },
-      { id: 'divider', label: '*arr Stack' },
-      { id: 'lidarr', path: '/service/lidarr', label: 'Lidarr', icon: '🎵', description: 'Music' },
-      { id: 'divider2', label: 'More Services' },
-      { id: 'homeassistant', path: '/service/homeassistant', label: 'Home Assistant', icon: '🏠', description: 'Home automation' },
-      { id: 'nextcloud', path: '/service/nextcloud', label: 'Nextcloud', icon: '☁', description: 'File sync & share' },
-      { id: 'adguard', path: '/service/adguard', label: 'AdGuard', icon: '🛡', description: 'DNS filtering' },
-      { id: 'myspeed', path: '/service/myspeed', label: 'MySpeed', icon: '📊', description: 'Speed tests' },
     ],
   },
 ];

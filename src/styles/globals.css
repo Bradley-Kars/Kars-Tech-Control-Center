@@ -278,6 +278,20 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Buttons and inline controls never wrap onto a second line */
+  button,
+  .btn,
+  select {
+    white-space: nowrap;
+  }
+
+  /* Placeholders must meet contrast (AA) against dark inputs */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--kts-text-secondary);
+    opacity: 1;
+  }
+
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
     letter-spacing: -0.02em;

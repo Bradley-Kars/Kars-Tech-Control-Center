@@ -6,16 +6,17 @@ import { TopBar } from './components/layout/TopBar';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { ToastManager, useToast } from './components/ui/Toast';
 import { AppProvider } from './context/AppContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { DashboardPage } from './pages/DashboardPage';
 import { DevicePage } from './pages/DevicePage';
-import { ServicePage } from './pages/ServicePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { MeshCentralPage } from './pages/MeshCentralPage';
 import { FleetCommandPage } from './pages/FleetCommandPage';
 import { CompliancePage } from './pages/CompliancePage';
 import { AlertCenter } from './components/alerts/AlertCenter';
 import { ChatPage } from './pages/ChatPage';
-import { TicketingPage } from './pages/TicketingPage';
+import { KTSMasterControlPage } from './pages/KTSMasterControlPage';
+import { KTSTelemetryDashboard } from './pages/KTSTelemetryDashboard';
 import { useKiosk } from './hooks/useKiosk';
 import { metricCollectAll, pollAllAlertSources } from './lib/tauri-commands';
 import './styles/globals.css';
@@ -224,7 +225,9 @@ function AppLayout() {
 
         {/* Page Content */}
         <div className="flex-1 overflow-y-auto" style={{ padding: 'var(--kts-space-6)' }}>
-          <Outlet />
+          <ErrorBoundary key={location.pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
 
@@ -257,7 +260,7 @@ export default function App() {
             <Route path="device/:deviceId" element={<DevicePage />} />
 
             {/* Service Pages */}
-            <Route path="service/:serviceId" element={<ServicePage />} />
+            <Route path="service/:serviceId" element={<Navigate to="/device/unraid" replace />} />
 
             {/* Management Pages */}
             <Route path="meshcentral" element={<MeshCentralPage />} />
@@ -265,7 +268,9 @@ export default function App() {
             <Route path="compliance" element={<CompliancePage />} />
             <Route path="alerts" element={<AlertCenter />} />
             <Route path="chat" element={<ChatPage />} />
-            <Route path="ticketing" element={<TicketingPage />} />
+            <Route path="ticketing" element={<Navigate to="/kts-master-control" replace />} />
+            <Route path="kts-master-control" element={<KTSMasterControlPage />} />
+            <Route path="telemetry" element={<KTSTelemetryDashboard />} />
 
             {/* Settings */}
             <Route path="settings/*" element={<SettingsPage />} />
