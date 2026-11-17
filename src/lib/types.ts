@@ -536,12 +536,13 @@ export interface Customer {
 
 export interface Ticket {
   id: string; // UUID
-  customer_id: string; // UUID -> customers.id
+  customer_id: string | null; // UUID -> customers.id (nullable for internal tickets)
   title: string;
   description: string;
   status: TicketStatus;
   priority: TicketPriority;
-  assigned_to: string; // UUID -> agent id
+  assigned_to: string | null; // UUID -> agent id
+  internal?: boolean; // true = deliberately no customer
   created_at: string; // ISO8601
   updated_at: string; // ISO8601
   resolved_at: string | null; // ISO8601, nullable
@@ -587,11 +588,12 @@ export interface ListTicketsQuery {
 }
 
 export interface CreateTicketRequest {
-  customer_id: string;
+  customer_id?: string; // required unless internal=true
   title: string;
   description: string;
   priority?: TicketPriority;
   assigned_to?: string;
+  internal?: boolean;
 }
 
 export interface UpdateTicketRequest {

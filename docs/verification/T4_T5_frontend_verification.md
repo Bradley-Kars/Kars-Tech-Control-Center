@@ -41,3 +41,11 @@ Checks performed once per touched page via a single CDP pass (no screenshot loop
 - **T4 "block save with no customer unless internal"** — needs a schema `internal` flag (backend). `customer_id` is already NOT NULL; the internal-flag field does not exist yet.
 - **GitHub push via omnigit-mcp** — BLOCKED: omnigit-mcp not installed/available; `gh` CLI forbidden by directive. Local commits made; remote push pending tool availability.
 - **T1 live values for ROG Ally / Galaxy S24** — backend transports report offline/timeout; no live success path from frontend.
+
+## T4 follow-up — "no customer unless internal" (post backend migration 007)
+- Create modal now has an **Internal ticket (no customer)** checkbox; customer select disables when ticked.
+- Submit sends `{ internal: true }` (omits customer_id) when internal, else requires a customer.
+- Client guard surfaces "Select a customer, or mark the ticket Internal." before the API 422.
+- Detail shows "Internal ticket — no customer by design" for internal tickets.
+- Verified once live: checkbox present=True, Create disabled with empty title=True, Create enabled after tick+title (no customer)=True.
+- `npx tsc --noEmit` → 0 · `npx vite build` → ✓

@@ -130,6 +130,7 @@ export function KTSMasterControlPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newPriority, setNewPriority] = useState<TicketPriority>('medium');
+  const [newInternal, setNewInternal] = useState(false);
 
   /* ----------------------------- load ----------------------------- */
 
@@ -302,14 +303,18 @@ export function KTSMasterControlPage() {
   /* --------------------------- create ----------------------------- */
 
   const submitCreate = useCallback(async () => {
-    if (!newTitle.trim() || !newCustomerId) return;
+    if (!newTitle.trim()) return;
+    if (!newInternal && !newCustomerId) {
+      setError('Select a customer, or mark the ticket Internal.');
+      return;
+    }
     setCreating(true);
     try {
       const payload: CreateTicketRequest = {
-        customer_id: newCustomerId,
         title: newTitle.trim(),
         description: newDescription.trim(),
         priority: newPriority,
+        ...(newInternal ? { internal: true } : { customer_id: newCustomerId }),
       };
       const created = await createTicket(payload);
       setTickets((prev) => [created as TicketRow, ...prev]);
@@ -318,12 +323,13 @@ export function KTSMasterControlPage() {
       setNewDescription('');
       setNewPriority('medium');
       setNewCustomerId('');
+      setNewInternal(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create ticket');
     } finally {
       setCreating(false);
     }
-  }, [newCustomerId, newTitle, newDescription, newPriority]);
+  }, [newCustomerId, newTitle, newDescription, newPriority, newInternal]);
 
   /* --------------------------- columns ---------------------------- */
 
@@ -610,7 +616,9 @@ export function KTSMasterControlPage() {
                   )}
                 </div>
               ) : (
-                <span className="text-[var(--kts-text-tertiary)] italic">Unassigned — no customer linked</span>
+                <span className="text-[var(--kts-text-secondary)] italic">
+                  {selected.internal ? 'Internal ticket — no customer by design' : 'Unassigned — no customer linked'}
+                </span>
               )}
             </div>
 
@@ -694,7 +702,7 @@ export function KTSMasterControlPage() {
         footer={
           <div className="flex justify-end gap-2 w-full">
             <Button variant="ghost" size="sm" onClick={() => setCreateOpen(false)} className="whitespace-nowrap">Cancel</Button>
-            <Button variant="primary" size="sm" onClick={submitCreate} loading={creating} disabled={!newTitle.trim() || !newCustomerId} className="whitespace-nowrap">
+            <Button variant="primary" size="sm" onClick={submitCreate} loading={creating} disabled={!newTitle.trim() || (!newInternal && !newCustomerId)} className="whitespace-nowrap">
               Create ticket
             </Button>
           </div>
@@ -706,13 +714,25 @@ export function KTSMasterControlPage() {
               <Label>Customer</Label>
               <select
                 value={newCustomerId}
+                disabled={newInternal}
                 onChange={(e) => setNewCustomerId(e.currentTarget.value)}
-                className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
+                className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)] disabled:opacity-50"
                 style={{ fontSize: 'var(--kts-font-size-sm)' }}
               >
-                <option value="">Select customer…</option>
+                <option value="">{newInternal ? 'Internal — no customer' : 'Select customer…'}</option>
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              <label className="flex items-center gap-2 mt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newInternal}
+                  onChange={(e) => { setNewInternal(e.currentTarget.checked); if (e.currentTarget.checked) setNewCustomerId(''); }}
+                  style={{ accentColor: 'var(--kts-brand-primary)' }}
+                />
+                <span className="text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
+                  Internal ticket (no customer)
+                </span>
+              </label>
             </div>
             <div className="flex flex-col gap-1">
               <Label>Priority</Label>
