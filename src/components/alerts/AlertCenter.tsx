@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Alert, AlertFilter, AlertSeverity } from '../../lib/tauri-commands';
-import { alertList, alertAcknowledge, alertAcknowledgeAll, alertDelete, alertEvaluateAutoAck } from '../../lib/tauri-commands';
+import { alertList, alertAcknowledge, alertAcknowledgeAll, alertDelete, alertEvaluateAutoAck, alertEvaluate } from '../../lib/tauri-commands';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -32,17 +32,33 @@ export function AlertCenter() {
   const [showFilters, setShowFilters] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<Alert | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  // Dedupe: a repeated fetch failure shows ONE toast, not one per retry.
+  const loadErrorRef = useRef(false);
 
   const loadAlerts = useCallback(async () => {
     try {
       const data = await alertList(filter);
       setAlerts(data);
+      loadErrorRef.current = false;
     } catch (e) {
-      addToast({ type: 'error', title: 'Failed to load alerts', message: e instanceof Error ? e.message : 'Unknown error' });
+      if (!loadErrorRef.current) {
+        loadErrorRef.current = true;
+        addToast({ type: 'error', title: 'Failed to load alerts', message: e instanceof Error ? e.message : 'Unknown error' });
+      }
     } finally {
       setLoading(false);
     }
   }, [filter, addToast]);
+
+  // Generate real alerts from current device state once on mount, then load.
+  useEffect(() => {
+    let cancelled = false;
+    alertEvaluate()
+      .catch(() => {})
+      .finally(() => { if (!cancelled) loadAlerts(); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     loadAlerts();

@@ -314,6 +314,10 @@ export async function alertEvaluateAutoAck(): Promise<any> {
   return bridgeRequest('POST', '/alerts/auto-ack');
 }
 
+export async function alertEvaluate(): Promise<any> {
+  return bridgeRequest('POST', '/alerts/evaluate');
+}
+
 /* ------------------------------------------------------------------ */
 /* Nextcloud                                                          */
 /* ------------------------------------------------------------------ */
