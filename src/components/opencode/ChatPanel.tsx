@@ -2,13 +2,13 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button, IconButton } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import {
-  opencodeStart,
-  opencodeStop,
-  opencodeStatus,
-  opencodeNewSession,
-  opencodeSendMessage,
-  opencodeGetHistory,
-  opencodeAbort,
+  hermesStart,
+  hermesStop,
+  hermesStatus,
+  hermesNewSession,
+  hermesSendMessage,
+  hermesGetHistory,
+  hermesAbort,
 } from '../../lib/tauri-commands';
 import type { ChatMessage, OpencodeStatus } from '../../lib/types';
 
@@ -36,16 +36,16 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
 
   // Check status on mount
   useEffect(() => {
-    void opencodeStatus().then(setStatus).catch(() => setStatus({ running: false, port: null, pid: null }));
+    void hermesStatus().then(setStatus).catch(() => setStatus({ running: false, port: null, pid: null }));
   }, []);
 
   const handleStart = useCallback(async () => {
     setStarting(true);
     setError(null);
     try {
-      const st = await opencodeStart();
+      const st = await hermesStart();
       setStatus(st);
-      const sid = await opencodeNewSession();
+      const sid = await hermesNewSession();
       setSessionId(sid);
       setMessages([{ role: 'system', text: 'Connected to Hermes. Ask me anything about your fleet.' }]);
     } catch (e) {
@@ -57,7 +57,7 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
 
   const handleStop = useCallback(async () => {
     try {
-      await opencodeStop();
+      await hermesStop();
       setStatus({ running: false, port: null, pid: null });
       setSessionId(null);
       setMessages([]);
@@ -75,13 +75,13 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
     setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
 
     try {
-      const replies = await opencodeSendMessage(sessionId, userMsg);
+      const replies = await hermesSendMessage(sessionId, userMsg);
       if (replies.length > 0) {
         setMessages(prev => [...prev, ...replies]);
       } else {
         // Fallback: fetch history if response shape unexpected
         try {
-          const history = await opencodeGetHistory(sessionId);
+          const history = await hermesGetHistory(sessionId);
           setMessages(history);
         } catch { /* keep user msg */ }
       }
@@ -97,7 +97,7 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
   const handleAbort = useCallback(async () => {
     if (!sessionId) return;
     try {
-      await opencodeAbort(sessionId);
+      await hermesAbort(sessionId);
       setBusy(false);
     } catch { /* ignore */ }
   }, [sessionId]);

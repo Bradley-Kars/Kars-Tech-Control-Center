@@ -45,7 +45,8 @@ function getToken(): string {
 export async function bridgeRequest(method: string, path: string, body?: unknown): Promise<any> {
   const url = getBaseUrl() + path;
   const headers: Record<string, string> = { 'X-API-Token': getToken() };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const bodyAllowed = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  if (body !== undefined && bodyAllowed) headers['Content-Type'] = 'application/json';
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -53,7 +54,7 @@ export async function bridgeRequest(method: string, path: string, body?: unknown
     const res = await fetch(url, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: bodyAllowed && body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
@@ -954,6 +955,46 @@ export async function opencodeAbort(sessionId: string): Promise<any> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Hermes chat                                                        */
+/* ------------------------------------------------------------------ */
+
+export async function hermesStart(): Promise<any> {
+  return bridgeRequest('POST', '/hermes/start');
+}
+
+export async function hermesStop(): Promise<any> {
+  return bridgeRequest('POST', '/hermes/stop');
+}
+
+export async function hermesStatus(): Promise<any> {
+  return bridgeRequest('GET', '/hermes/status');
+}
+
+export async function hermesNewSession(title?: string): Promise<any> {
+  return bridgeRequest('POST', '/hermes/sessions', { title });
+}
+
+export async function hermesSendMessage(
+  sessionId: string,
+  message: string,
+  agent?: string,
+): Promise<any> {
+  return bridgeRequest('POST', `/hermes/sessions/${encodeURIComponent(sessionId)}/message`, {
+    sessionId,
+    message,
+    agent,
+  });
+}
+
+export async function hermesGetHistory(sessionId: string): Promise<any> {
+  return bridgeRequest('GET', `/hermes/sessions/${encodeURIComponent(sessionId)}/history`);
+}
+
+export async function hermesAbort(sessionId: string): Promise<any> {
+  return bridgeRequest('POST', `/hermes/sessions/${encodeURIComponent(sessionId)}/abort`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Ticketing (TicketingPage calls these via invoke strings today)     */
 /* ------------------------------------------------------------------ */
 
@@ -979,6 +1020,84 @@ export async function ticketingAddWorklog(
 
 export async function ticketingChangeStatus(ticketId: string, status: string): Promise<any> {
   return bridgeRequest('POST', `/tickets/${encodeURIComponent(ticketId)}/status`, { status });
+}
+
+/* ------------------------------------------------------------------ */
+/* KTS Master Control — Customers / Tickets / Comments / Auth         */
+/* Contract locked 2026-11-15:                                        */
+/*   GET/POST   /customers                                            */
+/*   GET/PATCH  /customers/:id                                        */
+/*   GET/POST   /tickets        (query: customer_id, status, priority, assigned_to, search) */
+/*   GET/PATCH  /tickets/:id                                            */
+/*   GET/POST   /tickets/:id/comments                                   */
+/*   POST       /auth/login                                           */
+/*   POST       /auth/logout                                          */
+/*   GET        /auth/me                                              */
+/* ------------------------------------------------------------------ */
+
+function buildQs(query?: Record<string, string | undefined>): string {
+  if (!query) return '';
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (v !== undefined && v !== '') params.set(k, v);
+  }
+  return params.toString() ? '?' + params.toString() : '';
+}
+
+export async function listCustomers(query?: ListCustomersQuery): Promise<any> {
+  return bridgeRequest('GET', `/kts/customers${buildQs(query as Record<string, string | undefined>)}`);
+}
+
+export async function getCustomer(id: string): Promise<any> {
+  return bridgeRequest('GET', `/kts/customers/${encodeURIComponent(id)}`);
+}
+
+export async function createCustomer(payload: CreateCustomerRequest): Promise<any> {
+  return bridgeRequest('POST', '/kts/customers', payload);
+}
+
+export async function updateCustomer(id: string, payload: UpdateCustomerRequest): Promise<any> {
+  return bridgeRequest('PATCH', `/kts/customers/${encodeURIComponent(id)}`, payload);
+}
+
+export async function listTickets(query?: ListTicketsQuery): Promise<any> {
+  return bridgeRequest('GET', `/kts/tickets${buildQs(query as Record<string, string | undefined>)}`);
+}
+
+export async function getTicket(id: string): Promise<any> {
+  return bridgeRequest('GET', `/kts/tickets/${encodeURIComponent(id)}`);
+}
+
+export async function createTicket(payload: CreateTicketRequest): Promise<any> {
+  return bridgeRequest('POST', '/kts/tickets', payload);
+}
+
+export async function updateTicket(id: string, payload: UpdateTicketRequest): Promise<any> {
+  return bridgeRequest('PATCH', `/kts/tickets/${encodeURIComponent(id)}`, payload);
+}
+
+export async function deleteTicket(id: string): Promise<any> {
+  return bridgeRequest('DELETE', `/kts/tickets/${encodeURIComponent(id)}`);
+}
+
+export async function listComments(ticketId: string): Promise<any> {
+  return bridgeRequest('GET', `/kts/tickets/${encodeURIComponent(ticketId)}/comments`);
+}
+
+export async function createComment(ticketId: string, payload: CreateCommentRequest): Promise<any> {
+  return bridgeRequest('POST', `/kts/tickets/${encodeURIComponent(ticketId)}/comments`, payload);
+}
+
+export async function authLogin(payload: LoginRequest): Promise<any> {
+  return bridgeRequest('POST', '/auth/login', payload);
+}
+
+export async function authLogout(): Promise<any> {
+  return bridgeRequest('POST', '/auth/logout');
+}
+
+export async function authMe(): Promise<any> {
+  return bridgeRequest('GET', '/auth/me');
 }
 
 /* ------------------------------------------------------------------ */
