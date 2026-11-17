@@ -47,6 +47,8 @@ export interface TableProps<T = any> {
   className?: string;
   style?: React.CSSProperties;
   rowClassName?: (row: T, index: number) => string;
+  /** When provided, a whole row is clickable and keyboard-activatable (Enter/Space). */
+  onRowClick?: (row: T) => void;
 }
 
 function Checkbox({ checked, indeterminate, onChange, disabled, className = '', ...props }: {
@@ -112,6 +114,7 @@ export function Table<T = any>({
   className = '',
   style,
   rowClassName,
+  onRowClick,
 }: TableProps<T>) {
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set(defaultSelectedKeys));
 
@@ -258,8 +261,22 @@ export function Table<T = any>({
                 return (
                   <tr
                     key={rowKey}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onKeyDown={
+                      onRowClick
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
+                    tabIndex={onRowClick ? 0 : undefined}
+                    role={onRowClick ? 'button' : undefined}
                     className={[
                       'transition-colors duration-[var(--kts-motion-fast)]',
+                      onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kts-brand-primary)] focus-visible:ring-inset',
                       striped && rowIndex % 2 === 1 && 'bg-[var(--kts-bg-tertiary)]',
                       hoverable && 'hover:bg-[var(--kts-interactive-hover)]',
                       selectable && (isSelected ? 'bg-[var(--kts-brand-primary-bg)]' : ''),

@@ -513,3 +513,115 @@ export interface ChatMessage {
   role: string; // "user" | "assistant" | "tool" | "system"
   text: string;
 }
+
+// --- KTS Master Control domain (2026-11-15) -------------------------------
+// Customer 1:N Tickets, comments on tickets. Agent-only ticket creation MVP.
+// Locked contract: statuses open/in_progress/resolved/closed,
+// priorities low/medium/high/urgent, UUID ids, ISO8601 timestamps,
+// resolved_at nullable. Customer status enum is open (business decision pending).
+
+export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export interface Customer {
+  id: string; // UUID
+  name: string;
+  email: string;
+  phone: string;
+  company: string;
+  status: string; // active | inactive (enum TBD)
+  created_at: string; // ISO8601
+  updated_at: string; // ISO8601
+}
+
+export interface Ticket {
+  id: string; // UUID
+  customer_id: string; // UUID -> customers.id
+  title: string;
+  description: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  assigned_to: string; // UUID -> agent id
+  created_at: string; // ISO8601
+  updated_at: string; // ISO8601
+  resolved_at: string | null; // ISO8601, nullable
+}
+
+export interface TicketComment {
+  id: string; // UUID
+  ticket_id: string; // UUID -> tickets.id
+  author: string;
+  body: string;
+  created_at: string; // ISO8601
+}
+
+// Request / response shapes
+
+export interface ListCustomersQuery {
+  search?: string;
+  status?: string;
+}
+
+export interface CreateCustomerRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  company?: string;
+  status?: string;
+}
+
+export interface UpdateCustomerRequest {
+  name?: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  status?: string;
+}
+
+export interface ListTicketsQuery {
+  customer_id?: string;
+  status?: TicketStatus;
+  priority?: TicketPriority;
+  assigned_to?: string;
+  search?: string;
+}
+
+export interface CreateTicketRequest {
+  customer_id: string;
+  title: string;
+  description: string;
+  priority?: TicketPriority;
+  assigned_to?: string;
+}
+
+export interface UpdateTicketRequest {
+  title?: string;
+  description?: string;
+  status?: TicketStatus;
+  priority?: TicketPriority;
+  assigned_to?: string;
+}
+
+export interface CreateCommentRequest {
+  author: string;
+  body: string;
+}
+
+// Auth
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: { id: string; email: string; name: string; role: string };
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+}
