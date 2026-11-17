@@ -92,7 +92,7 @@ export function FleetCommandPage() {
           detail: {
             type: ok === results.length ? 'success' : ok > 0 ? 'warning' : 'error',
             title: `Ran on ${results.length} device(s)`,
-            message: `${ok} succeeded, ${results.length - ok} failed — via MeshCentral.`,
+            message: `${ok} succeeded, ${results.length - ok} failed — via SSH.`,
           },
         }),
       );
@@ -124,11 +124,11 @@ export function FleetCommandPage() {
             Fleet Command
           </h1>
           <p className="text-[var(--kts-text-secondary)] text-[var(--kts-font-size-sm)] mt-1">
-            Run one command across every device in parallel — MeshCentral transport, per-device results.
+            Run one command across every device in parallel — SSH / ADB transport, per-device results.
           </p>
         </div>
         <Badge variant="brand" size="sm">
-          MC-first transport
+          SSH transport
         </Badge>
       </div>
 
