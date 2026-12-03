@@ -251,7 +251,7 @@ export function AlertCenter() {
                       </div>
                       <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{alert.message}</p>
                       <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
-                        <span>Created: {new Date(alert.created_at).toLocaleString()}</span>
+                        <span>Created: {alert.created_at ? new Date(alert.created_at).toLocaleString() : '—'}</span>
                         {alert.device_id && <span>Device: {alert.device_id}</span>}
                         {alert.acknowledged_at && <span>Acked: {new Date(alert.acknowledged_at).toLocaleString()} by {alert.acknowledged_by}</span>}
                       </div>

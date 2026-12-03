@@ -148,6 +148,7 @@ function LocalDevice() {
   const mem = system?.memory_usage_pct ?? 0;
   const gpuUtil = gpu?.utilization_pct ?? null;
   const cpuTemp = thermal?.cpu_temp_c ?? thermal?.average ?? null;
+  const hasData = system != null;
 
   return (
     <div className="space-y-6">
@@ -156,10 +157,10 @@ function LocalDevice() {
       {/* Vitals */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card padded>
-          <Gauge size="base" value={cpu} variant={cpu > 80 ? 'danger' : cpu > 50 ? 'warning' : 'success'} label="CPU" showValue loading={loading} />
+          <Gauge size="base" value={cpu} variant={cpu > 80 ? 'danger' : cpu > 50 ? 'warning' : 'success'} label="CPU" showValue={hasData} loading={loading} />
         </Card>
         <Card padded>
-          <Gauge size="base" value={mem} variant={mem > 85 ? 'danger' : mem > 60 ? 'warning' : 'success'} label="Memory" showValue loading={loading} />
+          <Gauge size="base" value={mem} variant={mem > 85 ? 'danger' : mem > 60 ? 'warning' : 'success'} label="Memory" showValue={hasData} loading={loading} />
         </Card>
         <Card padded>
           <Gauge size="base" value={gpuUtil ?? 0} variant="info" label={gpu?.type === 'igpu' ? 'iGPU' : 'GPU'} showValue={gpuUtil != null} loading={loading} />
