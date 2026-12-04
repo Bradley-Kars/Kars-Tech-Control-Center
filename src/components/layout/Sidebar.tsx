@@ -60,7 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
     pages: [
       { id: 'local', path: '/device/local', label: 'This Machine', icon: '💻', deviceType: 'desktop', description: 'Local Omarchy host' },
       { id: 'unraid', path: '/device/unraid', label: 'Unraid Server', icon: '🗄', deviceType: 'unraid', description: 'home-server.tailf6d3b4.ts.net' },
-      { id: 'phone', path: '/device/phone', label: 'Galaxy Fold 8', icon: '📱', deviceType: 'phone', description: 'bradleys-s24-ultra.tailf6d3b4.ts.net' },
+      { id: 'phone', path: '/device/phone', label: 'Galaxy Fold 8', icon: '📱', deviceType: 'phone', description: 'bradleys-z-fold8.tailf6d3b4.ts.net' },
       { id: 'ally', path: '/device/ally', label: 'ROG Ally', icon: '🎮', deviceType: 'handheld', description: 'lgbtally.tailf6d3b4.ts.net' },
     ],
   },

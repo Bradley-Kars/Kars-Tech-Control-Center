@@ -84,7 +84,7 @@ export const PAGES: PageDef[] = [
     deviceRole: 'phone',
     requiredKeys: ['phone_adb_serial'],
     pollMs: 5000,
-    description: 'Galaxy S24 Ultra: battery, thermal, apps, SMS, KDE Connect',
+    description: 'Galaxy Fold 8: battery, thermal, apps, SMS, KDE Connect',
   },
   {
     id: 'steamdeck',

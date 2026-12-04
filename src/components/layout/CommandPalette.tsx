@@ -56,7 +56,7 @@ const STATIC_COMMANDS: Cmd[] = [
   { id: 'nav-dashboard', label: 'Go to Dashboard', description: 'Fleet overview', category: 'Navigation', icon: '◈', shortcut: '⌘1', action: () => '/dashboard' },
   { id: 'nav-local', label: 'This Machine', description: 'Local Omarchy host', category: 'Navigation', icon: '💻', shortcut: '⌘2', action: () => '/device/local' },
   { id: 'nav-unraid', label: 'Unraid Server', description: 'home-server.tailf6d3b4.ts.net', category: 'Navigation', icon: '🗄', shortcut: '⌘3', action: () => '/device/unraid' },
-  { id: 'nav-phone', label: 'Galaxy Fold 8', description: 'bradleys-s24-ultra.tailf6d3b4.ts.net', category: 'Navigation', icon: '📱', shortcut: '⌘4', action: () => '/device/phone' },
+  { id: 'nav-phone', label: 'Galaxy Fold 8', description: 'bradleys-z-fold8.tailf6d3b4.ts.net', category: 'Navigation', icon: '📱', shortcut: '⌘4', action: () => '/device/phone' },
   { id: 'nav-ally', label: 'ROG Ally', description: 'lgbtally.tailf6d3b4.ts.net', category: 'Navigation', icon: '🎮', shortcut: '⌘5', action: () => '/device/ally' },
   { id: 'nav-laptop', label: 'Senpai Laptop', description: 'senpais-laptop.tailf6d3b4.ts.net', category: 'Navigation', icon: '💻', shortcut: '⌘6', action: () => '/device/laptop' },
 

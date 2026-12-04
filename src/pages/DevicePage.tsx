@@ -33,7 +33,7 @@ type DeviceId = 'local' | 'unraid' | 'phone' | 'ally' | 'laptop';
 const DEVICE_META: Record<DeviceId, { label: string; deviceType: 'desktop' | 'unraid' | 'phone' | 'handheld' | 'laptop'; hostname: string; blurb: string }> = {
   local: { label: 'This Machine', deviceType: 'desktop', hostname: 'localhost', blurb: 'Omarchy workstation running KTS Master Control' },
   unraid: { label: 'Unraid Server', deviceType: 'unraid', hostname: 'home-server.tailf6d3b4.ts.net', blurb: 'Primary home server — storage, containers, media stack' },
-  phone: { label: 'Galaxy Fold 8', deviceType: 'phone', hostname: 'bradleys-s24-ultra', blurb: 'Daily driver — telemetry, KDE Connect, SMS' },
+  phone: { label: 'Galaxy Fold 8', deviceType: 'phone', hostname: 'bradleys-z-fold8.tailf6d3b4.ts.net', blurb: 'Daily driver — telemetry, KDE Connect, SMS' },
   ally: { label: 'ROG Ally', deviceType: 'handheld', hostname: 'lgbtally', blurb: 'Bazzite handheld — Sunshine host, gaming' },
   laptop: { label: 'Senpai Laptop', deviceType: 'laptop', hostname: 'senpais-laptop', blurb: 'Bazzite NVIDIA laptop over Tailscale' },
 };

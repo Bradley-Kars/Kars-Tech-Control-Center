@@ -9,7 +9,7 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
     onNavigate: vi.fn(),
     servers: [
       { id: 'unraid', name: 'Unraid Server', device_type: 'unraid', hostname: 'home-server' },
-      { id: 'phone', name: 'Galaxy S24 Ultra', device_type: 'phone', hostname: 'bradleys-s24-ultra' },
+      { id: 'phone', name: 'Galaxy Fold 8', device_type: 'phone', hostname: 'bradleys-z-fold8' },
     ],
     deviceStatus: { unraid: 'online', phone: 'online' },
     localStats: null,
@@ -35,7 +35,7 @@ describe('Sidebar', () => {
     renderSidebar();
     expect(screen.getByText('This Machine')).toBeInTheDocument();
     expect(screen.getByText('Unraid Server')).toBeInTheDocument();
-    expect(screen.getByText('Galaxy S24 Ultra')).toBeInTheDocument();
+    expect(screen.getByText('Galaxy Fold 8')).toBeInTheDocument();
     expect(screen.getByText('ROG Ally')).toBeInTheDocument();
     expect(screen.queryByText('Senpai Laptop')).not.toBeInTheDocument();
   });
