@@ -24,7 +24,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     const baseClass = [
       variantClasses[variant],
       padded && 'p-5',
-      hoverable && 'transition-all duration-[var(--kts-motion-base)] hover:shadow-[var(--kts-shadow-md)] hover:border-[var(--kts-border-focus)] cursor-pointer',
+      hoverable && 'transition-all duration-[var(--kts-motion-base)] hover:-translate-y-2 hover:shadow-[var(--kts-shadow-md)] hover:border-[var(--kts-border-focus)] cursor-pointer',
       className,
     ]
       .filter(Boolean)

@@ -21,25 +21,25 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const sizeStyles: Record<ButtonSize, { padding: string; fontSize: string; gap: string; iconSize: string }> = {
-  xs: { padding: '4px 10px', fontSize: '11px', gap: '6px', iconSize: '12px' },
-  sm: { padding: '6px 12px', fontSize: '12px', gap: '6px', iconSize: '14px' },
-  base: { padding: '10px 18px', fontSize: '14px', gap: '8px', iconSize: '16px' },
-  lg: { padding: '12px 24px', fontSize: '15px', gap: '8px', iconSize: '18px' },
-  xl: { padding: '16px 32px', fontSize: '17px', gap: '10px', iconSize: '20px' },
+  xs: { padding: '0 12px', fontSize: '11px', gap: '6px', iconSize: '12px' },
+  sm: { padding: '0 16px', fontSize: '12px', gap: '6px', iconSize: '14px' },
+  base: { padding: '0 20px', fontSize: '14px', gap: '8px', iconSize: '16px' },
+  lg: { padding: '0 24px', fontSize: '15px', gap: '8px', iconSize: '18px' },
+  xl: { padding: '0 28px', fontSize: '17px', gap: '10px', iconSize: '20px' },
 };
 
 const variantStyles: Record<ButtonVariant, { base: string; hover: string; active: string; disabled: string }> = {
   primary: {
-    base: 'bg-[var(--kts-brand-primary)] text-[#082421]',
-    hover: 'hover:bg-[var(--kts-brand-primary-hover)] hover:shadow-[var(--kts-shadow-teal-glow)]',
-    active: 'active:bg-[var(--kts-brand-primary-hover)] active:shadow-none',
+    base: 'bg-[var(--kts-brand-secondary)] text-[#241300]',
+    hover: 'hover:bg-[var(--kts-brand-secondary-hover)] hover:shadow-[var(--kts-shadow-amber-glow)]',
+    active: 'active:bg-[var(--kts-brand-secondary-hover)] active:shadow-none',
     disabled: 'disabled:bg-[var(--kts-interactive-disabled)] disabled:text-[var(--kts-text-tertiary)] disabled:cursor-not-allowed disabled:shadow-none',
   },
   secondary: {
-    base: 'bg-[var(--kts-bg-tertiary)] text-[var(--kts-text-primary)] border border-[var(--kts-border-default)]',
-    hover: 'hover:bg-[var(--kts-interactive-hover)] hover:border-[var(--kts-border-strong)]',
-    active: 'active:bg-[var(--kts-interactive-active)]',
-    disabled: 'disabled:bg-[var(--kts-interactive-disabled)] disabled:text-[var(--kts-text-tertiary)] disabled:border-transparent disabled:cursor-not-allowed',
+    base: 'bg-transparent text-[var(--kts-brand-primary)] border border-[var(--kts-brand-primary)]',
+    hover: 'hover:bg-[var(--kts-brand-primary-bg)] hover:border-[var(--kts-brand-primary-hover)]',
+    active: 'active:bg-[var(--kts-brand-primary-bg)] active:border-[var(--kts-brand-primary-hover)]',
+    disabled: 'disabled:bg-transparent disabled:text-[var(--kts-text-tertiary)] disabled:border-[var(--kts-interactive-disabled)] disabled:cursor-not-allowed',
   },
   amber: {
     base: 'bg-[var(--kts-brand-secondary)] text-[#241300]',
@@ -99,9 +99,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={isDisabled}
         className={[
-          'inline-flex items-center justify-center font-[var(--kts-font-mono)] font-semibold',
+          'inline-flex items-center justify-center font-[var(--kts-font-mono)] font-semibold whitespace-nowrap',
           'transition-all duration-[var(--kts-motion-fast)] ease-[var(--kts-easing-ease-out)]',
-          'rounded-[var(--kts-radius-base)]',
+          'rounded-[9px]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--kts-brand-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kts-bg-primary)]',
           'active:scale-[0.98]',
           fullWidth && 'w-full',
@@ -110,10 +110,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           v.active,
           v.disabled,
           className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        ].filter(Boolean).join(' ')}
         style={{
+          height: '44px',
           padding: s.padding,
           fontSize: s.fontSize,
           gap: s.gap,

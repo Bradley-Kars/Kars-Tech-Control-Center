@@ -366,6 +366,8 @@ export function TopBar({
         position: 'sticky',
         top: 0,
         zIndex: 'var(--kts-z-sticky)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
       }}
     >
       {/* Left: Menu + Page Title */}
