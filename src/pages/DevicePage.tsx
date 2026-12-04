@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useServers, useLocalStats, useFleetStats } from '../hooks';
-import { Card, CardSection } from '../components/ui/Card';
-import { Gauge } from '../components/ui/Gauge';
-import { Badge, StatusBadge } from '../components/ui/Badge';
-import { IconButton } from '../components/ui/Button';
+import { Card, CardSection, Button, IconButton, EmptyState, StatusPill, ProgressBar, Gauge, StatusBadge } from '../components/ui';
 import { DeviceAvatar } from '../components/ui/Avatar';
 import { Tooltip } from '../components/ui/Tooltip';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
@@ -28,24 +25,41 @@ import {
 import type { RemoteProcess, MeshSystemStats } from '../lib/types';
 import { EmbeddedTerminal } from '../components/terminal/EmbeddedTerminal';
 
-type DeviceId = 'local' | 'unraid' | 'phone' | 'ally' | 'laptop';
+type DeviceId = 'local' | 'unraid' | 'phone' | 'fold-8' | 'ally' | 'laptop';
 
 const DEVICE_META: Record<DeviceId, { label: string; deviceType: 'desktop' | 'unraid' | 'phone' | 'handheld' | 'laptop'; hostname: string; blurb: string }> = {
   local: { label: 'This Machine', deviceType: 'desktop', hostname: 'localhost', blurb: 'Omarchy workstation running KTS Master Control' },
   unraid: { label: 'Unraid Server', deviceType: 'unraid', hostname: 'home-server.tailf6d3b4.ts.net', blurb: 'Primary home server — storage, containers, media stack' },
   phone: { label: 'Galaxy Fold 8', deviceType: 'phone', hostname: 'bradleys-z-fold8.tailf6d3b4.ts.net', blurb: 'Daily driver — telemetry, KDE Connect, SMS' },
+  'fold-8': { label: 'Galaxy Fold 8', deviceType: 'phone', hostname: 'bradleys-z-fold8.tailf6d3b4.ts.net', blurb: 'Daily driver — telemetry, KDE Connect, SMS' },
   ally: { label: 'ROG Ally', deviceType: 'handheld', hostname: 'lgbtally', blurb: 'Bazzite handheld — Sunshine host, gaming' },
-  laptop: { label: 'Senpai Laptop', deviceType: 'laptop', hostname: 'senpais-laptop', blurb: 'Bazzite NVIDIA laptop over Tailscale' },
+  laptop: { label: 'Senpai Laptop', deviceType: 'laptop', hostname: 'senpais-laptop', blurb: 'Bazzite (Fedora ostree, NVIDIA)' },
 };
 
 function isDeviceId(v: string | undefined): v is DeviceId {
   return !!v && v in DEVICE_META;
 }
 
+function humanUptime(iso: string | null | undefined): string {
+  if (!iso) return 'Not available';
+  try {
+    const boot = new Date(iso);
+    if (isNaN(boot.getTime())) return 'Not available';
+    const now = new Date();
+    const diffMs = now.getTime() - boot.getTime();
+    const days = Math.floor(diffMs / 86400000);
+    const hrs = Math.floor((diffMs % 86400000) / 3600000);
+    const mins = Math.floor((diffMs % 3600000) / 60000);
+    return days > 0 ? `${days}d ${hrs}h ${mins}m` : `${hrs}h ${mins}m`;
+  } catch {
+    return 'Not available';
+  }
+}
+
 /** Resolve the ServerConfig for a device id (null for the local machine). */
 function useDeviceServer(deviceId: DeviceId) {
   const { servers } = useServers();
-  const deviceType = deviceId === 'ally' ? 'steamdeck' : deviceId;
+  const deviceType = deviceId === 'ally' ? 'steamdeck' : deviceId === 'fold-8' ? 'phone' : deviceId;
   return useMemo(() => {
     if (deviceId === 'local') return null;
     return servers.find((s) => s.device_type === deviceType) ?? null;
@@ -143,12 +157,12 @@ function LocalDevice() {
   const system = stats?.system;
   const thermal = stats?.thermal;
   const gpu = stats?.gpu;
-
-  const cpu = system?.cpu_usage ?? 0;
-  const mem = system?.memory_usage_pct ?? 0;
-  const gpuUtil = gpu?.utilization_pct ?? null;
-  const cpuTemp = thermal?.cpu_temp_c ?? thermal?.average ?? null;
   const hasData = system != null;
+
+  const cpuVal = system?.cpu_usage;
+  const memVal = system?.memory_usage_pct;
+  const gpuUtil = gpu?.utilization;
+  const cpuTemp = thermal?.cpu_temp_c ?? thermal?.average ?? null;
 
   return (
     <div className="space-y-6">
@@ -157,24 +171,22 @@ function LocalDevice() {
       {/* Vitals */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card padded>
-          <Gauge size="base" value={cpu} variant={cpu > 80 ? 'danger' : cpu > 50 ? 'warning' : 'success'} label="CPU" showValue={hasData} loading={loading} />
+          <Gauge size="base" value={cpuVal ?? 0} variant={cpuVal != null ? (cpuVal > 80 ? 'danger' : cpuVal > 50 ? 'warning' : 'success') : 'default'} label="CPU" showValue={cpuVal != null} loading={loading} />
+          {cpuVal == null && <EmptyState icon="—" title="CPU" subtitle="Sensor data unavailable" size="sm" />}
         </Card>
         <Card padded>
-          <Gauge size="base" value={mem} variant={mem > 85 ? 'danger' : mem > 60 ? 'warning' : 'success'} label="Memory" showValue={hasData} loading={loading} />
+          <Gauge size="base" value={memVal ?? 0} variant={memVal != null ? (memVal > 85 ? 'danger' : memVal > 60 ? 'warning' : 'success') : 'default'} label="Memory" showValue={memVal != null} loading={loading} />
+          {memVal == null && <EmptyState icon="—" title="Memory" subtitle="Sensor data unavailable" size="sm" />}
         </Card>
         <Card padded>
-          <Gauge size="base" value={gpuUtil ?? 0} variant="info" label={gpu?.type === 'igpu' ? 'iGPU' : 'GPU'} showValue={gpuUtil != null} loading={loading} />
+          <Gauge size="base" value={gpuUtil != null ? Number(gpuUtil) : 0} variant="info" label={gpu?.type === 'igpu' ? 'iGPU' : 'GPU'} showValue={gpuUtil != null} loading={loading} />
           {gpuUtil == null && (
-            <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
-              {gpu ? (gpu.type === 'igpu' ? 'Integrated GPU' : (gpu.vendor ?? 'GPU detected')) : 'No GPU'}
-            </p>
+            <EmptyState icon="📱" title="GPU" subtitle={gpu ? (gpu.type === 'igpu' ? 'Integrated GPU — no telemetry available' : 'GPU detected — no telemetry available') : 'No GPU detected'} size="sm" />
           )}
         </Card>
         <Card padded>
           <Gauge size="base" value={cpuTemp != null ? Math.min(100, cpuTemp) : 0} variant={cpuTemp != null && cpuTemp > 80 ? 'danger' : cpuTemp != null && cpuTemp > 65 ? 'warning' : 'success'} label="Temp" showValue={cpuTemp != null} loading={loading} valueFormatter={cpuTemp != null ? () => `${Math.round(cpuTemp)}°C` : undefined} />
-          {cpuTemp == null && (
-            <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>No sensor</p>
-          )}
+          {cpuTemp == null && <EmptyState icon="🌡" title="Temperature" subtitle="No thermal sensor data available" size="sm" />}
         </Card>
       </div>
 
@@ -184,12 +196,12 @@ function LocalDevice() {
           <CardSection title="System" subtitle="This machine">
             <dl className="divide-y divide-[var(--kts-border-default)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
               {[
-                ['Hostname', system?.hostname ?? '—'],
-                ['Kernel', system?.kernel ?? '—'],
-                ['Uptime', system?.uptime ?? '—'],
-                ['CPU', system?.cpu_brand ?? '—'],
-                ['Cores', system?.cpu_cores != null ? String(system.cpu_cores) : '—'],
-                ['Memory', system?.memory_total_mb != null ? `${Math.round(system.memory_used_mb ?? 0)} / ${Math.round(system.memory_total_mb)} MB` : '—'],
+                ['Hostname', system?.hostname ?? 'Not available'],
+                ['Kernel', system?.kernel ?? 'Not available'],
+                ['Uptime', humanUptime(system?.uptime)],
+                ['CPU', system?.cpu_brand ?? 'Not available'],
+                ['Cores', system?.cpu_cores != null ? String(system.cpu_cores) : 'Not available'],
+                ['Memory', system?.memory_total_mb != null ? `${Math.round(system.memory_used_mb ?? 0)} / ${Math.round(system.memory_total_mb)} MB` : 'Not available'],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between py-2.5 gap-4">
                   <dt className="text-[var(--kts-text-secondary)]">{k}</dt>
@@ -206,10 +218,10 @@ function LocalDevice() {
             {gpu ? (
               <dl className="divide-y divide-[var(--kts-border-default)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
                 {[
-                  ['GPU', gpu.name ?? '—'],
-                  ['Utilization', gpu.utilization_pct != null ? `${gpu.utilization_pct}%` : '—'],
-                  ['Memory', gpu.memory_used_mb != null ? `${Math.round(gpu.memory_used_mb)} / ${Math.round(gpu.memory_total_mb ?? 0)} MB` : '—'],
-                  ['Temperature', gpu.temperature_c != null ? `${Math.round(gpu.temperature_c)}°C` : '—'],
+                  ['GPU', gpu.name ?? 'Not available'],
+                  ['Utilization', gpu.utilization != null ? `${Number(gpu.utilization)}%` : 'Not available'],
+                  ['Memory', gpu.memory_used_mb != null ? `${Math.round(gpu.memory_used_mb)} / ${Math.round(gpu.memory_total_mb ?? 0)} MB` : 'Not available'],
+                  ['Temperature', gpu.temperature_c != null ? `${Math.round(gpu.temperature_c)}°C` : 'Not available'],
                 ].map(([k, v]) => (
                   <div key={k} className="flex items-center justify-between py-2.5 gap-4">
                     <dt className="text-[var(--kts-text-secondary)]">{k}</dt>
@@ -219,11 +231,11 @@ function LocalDevice() {
               </dl>
             ) : thermal ? (
               <p className="text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
-                CPU {thermal.cpu_temp_c != null ? `${Math.round(thermal.cpu_temp_c)}°C` : '—'}
+                CPU {thermal.cpu_temp_c != null ? `${Math.round(thermal.cpu_temp_c)}°C` : 'Not available'}
                 {thermal.gpu_temp_c != null ? ` · GPU ${Math.round(thermal.gpu_temp_c)}°C` : ''}
               </p>
             ) : (
-              <p className="text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>No sensor data available.</p>
+              <EmptyState icon="🌡" title="No sensor data" subtitle="Thermal sensors are not available on this device" size="sm" />
             )}
           </CardSection>
         </Card>

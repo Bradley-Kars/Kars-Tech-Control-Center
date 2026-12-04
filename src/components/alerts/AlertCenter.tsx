@@ -1,9 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Alert, AlertFilter, AlertSeverity } from '../../lib/tauri-commands';
 import { alertList, alertAcknowledge, alertAcknowledgeAll, alertDelete, alertEvaluateAutoAck, alertEvaluate } from '../../lib/tauri-commands';
-import { Card } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
+import { Card, Button, Badge } from '../../components/ui';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -22,12 +20,46 @@ const SOURCE_LABELS: Record<string, string> = {
   task: 'Task',
   manual: 'Manual',
   auto: 'Auto',
+  'dashboard-threshold': 'System monitoring',
 };
 
 function safeDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return 'Not available';
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleString();
+  return isNaN(d.getTime()) ? 'Not available' : d.toLocaleString();
+}
+
+function humanizeSource(source: string | null | undefined): string {
+  if (!source) return 'Unknown';
+  return SOURCE_LABELS[source] ?? source;
+}
+
+function humanizeError(message: string | null | undefined): string {
+  if (!message) return 'Not available';
+  // Replace common raw error text with human wording
+  if (message.includes('TimeoutError') || message.includes('timed out')) return 'Connection timed out';
+  if (message.includes('ECONNREFUSED')) return 'Connection refused';
+  if (message.includes('ENOTFOUND')) return 'Host not found';
+  // Replace bare "unknown" with "Not available"
+  if (message.trim() === 'unknown' || message.trim() === 'Unknown') return 'Not available';
+  if (message.includes('Last seen: unknown')) return message.replace('Last seen: unknown', 'Last seen: Not available');
+  return message;
+}
+
+function friendlyDeviceName(deviceId: string | null | undefined): string {
+  if (!deviceId) return 'Unknown device';
+  const labels: Record<string, string> = {
+    'unraid-server': 'Unraid Server',
+    'rog-ally': 'ROG Ally',
+    'galaxy-s24': 'Galaxy Fold 8',
+    'fold-8': 'Galaxy Fold 8',
+    'local': 'This Machine',
+  };
+  return labels[deviceId] ?? deviceId;
+}
+
+function isSelfDevice(deviceId: string | null | undefined): boolean {
+  return deviceId === 'local';
 }
 
 export function AlertCenter() {
@@ -38,7 +70,6 @@ export function AlertCenter() {
   const [showFilters, setShowFilters] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<Alert | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  // Dedupe: a repeated fetch failure shows ONE toast, not one per retry.
   const loadErrorRef = useRef(false);
 
   const loadAlerts = useCallback(async () => {
@@ -56,14 +87,12 @@ export function AlertCenter() {
     }
   }, [filter, addToast]);
 
-  // Generate real alerts from current device state once on mount, then load.
   useEffect(() => {
     let cancelled = false;
     alertEvaluate()
       .catch(() => {})
       .finally(() => { if (!cancelled) loadAlerts(); });
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -121,7 +150,7 @@ export function AlertCenter() {
     }
   };
 
-  const stats = useMemo(() => {
+const stats = useMemo(() => {
     const result: { total: number; unacknowledged: number; critical: number; warning: number; info: number } = {
       total: alerts.length,
       unacknowledged: alerts.filter(a => !a.acknowledged).length,
@@ -207,7 +236,7 @@ export function AlertCenter() {
             </select>
             <input
               type="text"
-              placeholder="Device ID filter"
+              placeholder="Device filter"
               value={filter.device_id || ''}
               onChange={e => setFilter({ ...filter, device_id: e.target.value || undefined })}
               className="px-3 py-2 rounded border bg-[var(--kts-bg-tertiary)] text-[var(--kts-text-primary)] text-sm"
@@ -224,74 +253,186 @@ export function AlertCenter() {
         </Card>
       )}
 
-      {/* Alerts List */}
+      {/* Alerts List - grouped by device */}
       <Card>
         {alerts.length === 0 ? (
           <div className="p-12 text-center">
             <span className="text-4xl">📭</span>
-            <p className="text-[var(--kts-text-secondary)] mt-2">No alerts found</p>
-            <p className="text-[var(--kts-text-tertiary)] text-sm mt-1">Adjust filters or wait for new alerts</p>
+            <p className="text-[var(--kts-text-secondary)] mt-2">No alerts</p>
+            <p className="text-[var(--kts-text-tertiary)] text-sm mt-1">Fleet is quiet.</p>
           </div>
         ) : (
-          <div className="divide-y divide-[var(--kts-border-default)]">
-            {alerts.map((alert) => {
-              const sev = SEVERITY_CONFIG[alert.severity];
-              return (
-                <div
-                  key={alert.id}
-                  className="p-4 flex flex-wrap items-start justify-between gap-4 transition-colors hover:bg-[var(--kts-interactive-hover)]"
-                  style={{ borderLeft: `4px solid ${sev.color}` }}
-                >
-                  <div className="flex items-start gap-3 flex-1 min-w-0">
-                    <div className="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" style={{ background: sev.color }} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-[var(--kts-text-primary)]">{alert.title}</span>
-                        <Badge variant={alert.severity === 'critical' ? 'danger' : alert.severity === 'warning' ? 'warning' : 'info'} size="sm" dot>
-                          {sev.label}
-                        </Badge>
-                        <Badge variant="subtle" size="xs">{SOURCE_LABELS[alert.source] || alert.source}</Badge>
-                        {alert.acknowledged && (
-                          <Badge variant="success" size="xs" dot>✓ Acknowledged</Badge>
-                        )}
-                      </div>
-                      <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{alert.message}</p>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
-                        <span>Created: {safeDate(alert.created_at)}</span>
-                        {alert.device_id && <span>Device: {alert.device_id}</span>}
-                        {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {!alert.acknowledged && (
-                      <Tooltip content="Acknowledge" position="top">
-                        <Button variant="ghost" size="sm" onClick={() => handleAcknowledge(alert)} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>}>
-                          Acknowledge
-                        </Button>
-                      </Tooltip>
-                    )}
-                    <Tooltip content="Delete" position="top">
-                      <Button variant="ghost" size="sm" onClick={() => handleDelete(alert)} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"/></svg>} className="text-red-400 hover:text-red-300" aria-label="Delete alert">
-                        Delete
-                      </Button>
-                    </Tooltip>
-                  </div>
+          <>
+            {/* Critical alerts section */}
+            {stats.critical > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-red-400 font-bold text-xs font-[var(--kts-font-mono)] uppercase tracking-[0.12em]">Critical</span>
+                  <Badge variant="danger" size="xs" dot>{stats.critical}</Badge>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <div className="divide-y divide-[var(--kts-border-default)]">
+                  {[...alerts].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    .filter(a => a.severity === 'critical')
+                    .map((alert) => (
+                      <div
+                        key={alert.id}
+                        className="p-4 flex items-start justify-between gap-4 border-l-4 border-[var(--kts-status-error)] bg-[var(--kts-status-error-bg)]/10 rounded-r-[var(--kts-radius-base)]"
+                      >
+                        <div className="flex items-start gap-3 flex-1 min-w-0">
+                          <div className="w-2 h-2 rounded-full mt-1 flex-shrink-0" style={{ background: 'var(--kts-status-error)' }} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span className="font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">{alert.title}</span>
+                              <Badge variant="danger" size="xs" dot>{SEVERITY_CONFIG[alert.severity].label}</Badge>
+                              <Badge variant="subtle" size="xs">{humanizeSource(alert.source)}</Badge>
+                              {alert.acknowledged && <Badge variant="success" size="xs" dot>✓ Acknowledged</Badge>}
+                              {isSelfDevice(alert.device_id) && <Badge variant="warning" size="xs">Self device</Badge>}
+                            </div>
+                            <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{humanizeError(alert.message)}</p>
+                            <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                              <span>Created: {safeDate(alert.created_at)}</span>
+                              {alert.device_id && <span>Device: {friendlyDeviceName(alert.device_id)}</span>}
+                              {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {!alert.acknowledged && (
+                            <Tooltip content="Acknowledge" position="top">
+                              <Button variant="ghost" size="sm" onClick={() => handleAcknowledge(alert)} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>}>
+                                Acknowledge
+                              </Button>
+                            </Tooltip>
+                          )}
+                          <Tooltip content="Dismiss" position="top">
+                            <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(alert); }} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"/></svg>} aria-label={`Dismiss "${alert.title}"`}>
+                              Delete
+                            </Button>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
-        {/* Bulk Actions Footer */}
-        {alerts.length > 0 && alerts.some(a => !a.acknowledged) && (
-          <div className="p-4 border-t border-[var(--kts-border-default)] flex items-center justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => handleAcknowledgeAll()} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>}>
-              Acknowledge All ({alerts.filter(a => !a.acknowledged).length})
-            </Button>
-          </div>
+            {/* Warning alerts section */}
+            {stats.warning > 0 && (
+              <div className="space-y-3 mt-6">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-amber-400 font-bold text-xs font-[var(--kts-font-mono)] uppercase tracking-[0.12em]">Warning</span>
+                  <Badge variant="warning" size="xs" dot>{stats.warning}</Badge>
+                </div>
+                <div className="divide-y divide-[var(--kts-border-default)]">
+                  {[...alerts].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    .filter(a => a.severity === 'warning')
+                    .map((alert) => (
+                      <div
+                        key={alert.id}
+                        className="p-4 flex items-start justify-between gap-4 border-l-4 border-[var(--kts-status-warning)] bg-[var(--kts-status-warning-bg)]/10 rounded-r-[var(--kts-radius-base)]"
+                      >
+                        <div className="flex items-start gap-3 flex-1 min-w-0">
+                          <div className="w-2 h-2 rounded-full mt-1 flex-shrink-0" style={{ background: 'var(--kts-status-warning)' }} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span className="font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">{alert.title}</span>
+                              <Badge variant="warning" size="xs" dot>{SEVERITY_CONFIG[alert.severity].label}</Badge>
+                              <Badge variant="subtle" size="xs">{humanizeSource(alert.source)}</Badge>
+                              {alert.acknowledged && <Badge variant="success" size="xs" dot>✓ Acknowledged</Badge>}
+                              {isSelfDevice(alert.device_id) && <Badge variant="warning" size="xs">Self device</Badge>}
+                            </div>
+                            <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{humanizeError(alert.message)}</p>
+                            <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                              <span>Created: {safeDate(alert.created_at)}</span>
+                              {alert.device_id && <span>Device: {friendlyDeviceName(alert.device_id)}</span>}
+                              {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {!alert.acknowledged && (
+                            <Tooltip content="Acknowledge" position="top">
+                              <Button variant="ghost" size="sm" onClick={() => handleAcknowledge(alert)} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>}>
+                                Acknowledge
+                              </Button>
+                            </Tooltip>
+                          )}
+                          <Tooltip content="Dismiss" position="top">
+                            <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(alert); }} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"/></svg>} aria-label={`Dismiss "${alert.title}"`}>
+                              Delete
+                            </Button>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Info alerts section */}
+            {stats.info > 0 && (
+              <div className="space-y-3 mt-6">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-teal-400 font-bold text-xs font-[var(--kts-font-mono)] uppercase tracking-[0.12em]">Info</span>
+                  <Badge variant="info" size="xs" dot>{stats.info}</Badge>
+                </div>
+                <div className="divide-y divide-[var(--kts-border-default)]">
+                  {[...alerts].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    .filter(a => a.severity === 'info')
+                    .map((alert) => (
+                      <div
+                        key={alert.id}
+                        className="p-4 flex items-start justify-between gap-4 border-l-4 border-[var(--kts-status-pending)] bg-[var(--kts-status-pending-bg)]/10 rounded-r-[var(--kts-radius-base)]"
+                      >
+                        <div className="flex items-start gap-3 flex-1 min-w-0">
+                          <div className="w-2 h-2 rounded-full mt-1 flex-shrink-0" style={{ background: 'var(--kts-status-info)' }} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span className="font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">{alert.title}</span>
+                              <Badge variant="info" size="xs" dot>{SEVERITY_CONFIG[alert.severity].label}</Badge>
+                              <Badge variant="subtle" size="xs">{humanizeSource(alert.source)}</Badge>
+                              {alert.acknowledged && <Badge variant="success" size="xs" dot>✓ Acknowledged</Badge>}
+                              {isSelfDevice(alert.device_id) && <Badge variant="warning" size="xs">Self device</Badge>}
+                            </div>
+                            <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{humanizeError(alert.message)}</p>
+                            <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                              <span>Created: {safeDate(alert.created_at)}</span>
+                              {alert.device_id && <span>Device: {friendlyDeviceName(alert.device_id)}</span>}
+                              {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {!alert.acknowledged && (
+                            <Tooltip content="Acknowledge" position="top">
+                              <Button variant="ghost" size="sm" onClick={() => handleAcknowledge(alert)} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>}>
+                                Acknowledge
+                              </Button>
+                            </Tooltip>
+                          )}
+                          <Tooltip content="Dismiss" position="top">
+                            <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(alert); }} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2-2v2"/></svg>} aria-label={`Dismiss "${alert.title}"`}>
+                              Delete
+                            </Button>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </Card>
+
+      {/* Bulk Actions Footer */}
+      {alerts.length > 0 && alerts.some(a => !a.acknowledged) && (
+        <div className="p-4 border-t border-[var(--kts-border-default)] flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => handleAcknowledgeAll()} leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>}>
+            Acknowledge All ({alerts.filter(a => !a.acknowledged).length})
+          </Button>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteConfirm && (
