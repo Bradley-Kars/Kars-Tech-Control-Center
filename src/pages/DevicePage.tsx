@@ -33,7 +33,7 @@ type DeviceId = 'local' | 'unraid' | 'phone' | 'ally' | 'laptop';
 const DEVICE_META: Record<DeviceId, { label: string; deviceType: 'desktop' | 'unraid' | 'phone' | 'handheld' | 'laptop'; hostname: string; blurb: string }> = {
   local: { label: 'This Machine', deviceType: 'desktop', hostname: 'localhost', blurb: 'Omarchy workstation running KTS Master Control' },
   unraid: { label: 'Unraid Server', deviceType: 'unraid', hostname: 'home-server.tailf6d3b4.ts.net', blurb: 'Primary home server — storage, containers, media stack' },
-  phone: { label: 'Galaxy S24 Ultra', deviceType: 'phone', hostname: 'bradleys-s24-ultra', blurb: 'Daily driver — telemetry, KDE Connect, SMS' },
+  phone: { label: 'Galaxy Fold 8', deviceType: 'phone', hostname: 'bradleys-s24-ultra', blurb: 'Daily driver — telemetry, KDE Connect, SMS' },
   ally: { label: 'ROG Ally', deviceType: 'handheld', hostname: 'lgbtally', blurb: 'Bazzite handheld — Sunshine host, gaming' },
   laptop: { label: 'Senpai Laptop', deviceType: 'laptop', hostname: 'senpais-laptop', blurb: 'Bazzite NVIDIA laptop over Tailscale' },
 };
@@ -252,8 +252,10 @@ function UnraidDevice() {
   const [showTerminal, setShowTerminal] = useState(false);
 
   const server = servers.find((s) => s.device_type === 'unraid');
+  // Backend /servers now returns authoritative live status — use it for online/offline.
+  const backendStatus = server?.status ?? null;
   const stats = server ? fleetStats[server.id] : null;
-  const connected = !!server && stats?.connected !== false && stats != null;
+  const connected = backendStatus === 'online' || (stats?.connected !== false && stats != null);
   const mcEnrolled = !!server?.meshcentral_device_id;
 
   // T5: in-page tabs (Docker / Storage / System / Network) — replaces the
@@ -648,6 +650,20 @@ function PhoneDevice() {
 
 function AllyDevice() {
   const { servers } = useServers();
+  const server = servers.find((s) => s.device_type === 'handheld');
+  // Hide Ally page content when offline — only show when reachable.
+  if (!server || server.status === 'offline') {
+    return (
+      <div className="space-y-6">
+        <DeviceHeader deviceId="ally" status="offline" />
+        <Card padded>
+          <p className="text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
+            ROG Ally is currently offline. It will appear here automatically when it comes back online.
+          </p>
+        </Card>
+      </div>
+    );
+  }
   return <SteamDeckPage servers={servers} />;
 }
 

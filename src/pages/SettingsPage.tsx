@@ -185,7 +185,7 @@ export function SettingsPage() {
           <div className="flex items-center gap-3 flex-wrap" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
             <Badge variant="brand" size="sm">v0.1.1</Badge>
             <span className="text-[var(--kts-text-secondary)]">
-              Fleet operations hub for the KTS Master Control fleet — Omarchy, Unraid, Galaxy S24 Ultra, ROG Ally & Senpai Laptop.
+              Fleet operations hub for the KTS Master Control fleet — Omarchy, Unraid, Galaxy Fold 8, ROG Ally & Senpai Laptop.
             </span>
           </div>
         </CardSection>

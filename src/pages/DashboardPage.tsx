@@ -40,7 +40,7 @@ function getDeviceLabel(deviceType: string) {
   const labels: Record<string, string> = {
     local: 'This Machine',
     unraid: 'Unraid Server',
-    phone: 'Galaxy S24 Ultra',
+    phone: 'Galaxy Fold 8',
     ally: 'ROG Ally',
     laptop: 'Senpai Laptop',
   };

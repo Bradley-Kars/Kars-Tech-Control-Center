@@ -158,6 +158,8 @@ export interface ServerConfig {
   meshcentral_enrolled_at?: string;
   meshcentral_status?: string;
   connection_priority?: ConnectionMethod[];
+  // Live reachability status from /servers (set by backend probe)
+  status?: 'online' | 'offline';
 }
 
 export interface ServiceKeys {

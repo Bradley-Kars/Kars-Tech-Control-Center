@@ -149,14 +149,18 @@ function AppLayout() {
     }
   }, [location.pathname, isMobile]);
 
-  // Derive device status for sidebar
+  // Derive device status for sidebar — use backend's live status from /servers,
+  // falling back to fleetStats for warning detection on online devices.
   const deviceStatus = useMemo(() => {
     const status: Record<string, 'online' | 'offline' | 'warning'> = {};
     servers.forEach((s) => {
-      const fs = fleetStats[s.id];
-      if (!fs || fs.connected === false) status[s.id] = 'offline';
-      else if (fs?.cpu_usage > 90 || fs?.memory_usage_pct > 90) status[s.id] = 'warning';
-      else status[s.id] = 'online';
+      if (s.status === 'offline') {
+        status[s.id] = 'offline';
+      } else {
+        const fs = fleetStats[s.id];
+        if (fs?.cpu_usage > 90 || fs?.memory_usage_pct > 90) status[s.id] = 'warning';
+        else status[s.id] = 'online';
+      }
     });
     return status;
   }, [servers, fleetStats]);

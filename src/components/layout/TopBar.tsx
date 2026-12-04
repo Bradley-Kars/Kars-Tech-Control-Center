@@ -16,6 +16,7 @@ import {
   alertList,
   alertAcknowledge,
   alertAcknowledgeAll,
+  alertDelete,
 } from '../../lib/tauri-commands';
 import type { Alert, ServerConfig } from '../../lib/types';
 
@@ -219,7 +220,7 @@ export function TopBar({
           if (!phoneServer) return noServer('Phone');
           try {
             await kdeConnectRingDevice(phoneServer.id);
-            toast({ type: 'success', title: 'Phone ringing', message: 'KDE Connect ring sent to the S24.' });
+            toast({ type: 'success', title: 'Phone ringing', message: 'KDE Connect ring sent to the Fold 8.' });
           } catch (e) {
             toast({
               type: 'error',
@@ -252,7 +253,7 @@ export function TopBar({
           if (!phoneServer) return noServer('Phone');
           try {
             await launchRustdesk(phoneServer.id);
-            toast({ type: 'success', title: 'RustDesk launching', message: 'Connecting to the S24 Ultra.' });
+            toast({ type: 'success', title: 'RustDesk launching', message: 'Connecting to the Fold 8.' });
           } catch (e) {
             toast({ type: 'error', title: 'RustDesk failed', message: String(e) });
           }
@@ -288,6 +289,17 @@ export function TopBar({
     }
   };
 
+  const handleAlertDelete = async (e: React.MouseEvent, a: Alert) => {
+    e.stopPropagation();
+    if (!a.id) return;
+    try {
+      await alertDelete(a.id);
+      void refreshAlerts();
+    } catch (err) {
+      toast({ type: 'error', title: 'Delete failed', message: String(err) });
+    }
+  };
+
   const handleMarkAll = async () => {
     try {
       const count = await alertAcknowledgeAll();
@@ -307,7 +319,7 @@ export function TopBar({
       const labels: Record<string, string> = {
         local: 'This Machine',
         unraid: 'Unraid Server',
-        phone: 'Galaxy S24 Ultra',
+        phone: 'Galaxy Fold 8',
         ally: 'ROG Ally',
         laptop: 'Senpai Laptop',
       };
@@ -552,7 +564,7 @@ export function TopBar({
                     <div
                       key={alert.id ?? `${alert.created_at}-${alert.title}`}
                       onClick={() => void handleAlertClick(alert)}
-                      className="px-4 py-3 border-b border-[var(--kts-border-default)] hover:bg-[var(--kts-interactive-hover)] cursor-pointer"
+                      className="px-4 py-3 border-b border-[var(--kts-border-default)] hover:bg-[var(--kts-interactive-hover)]"
                       style={{ opacity: alert.acknowledged ? 0.55 : 1 }}
                     >
                       <div className="flex items-start gap-3">
@@ -568,6 +580,17 @@ export function TopBar({
                             {timeAgo(alert.created_at)}
                           </p>
                         </div>
+                        <IconButton
+                          variant="ghost"
+                          size="xs"
+                          onClick={(e) => void handleAlertDelete(e, alert)}
+                          aria-label={`Dismiss "${alert.title}"`}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                          </svg>
+                        </IconButton>
                       </div>
                     </div>
                   ))
