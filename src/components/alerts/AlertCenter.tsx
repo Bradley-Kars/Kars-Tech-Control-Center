@@ -24,6 +24,12 @@ const SOURCE_LABELS: Record<string, string> = {
   auto: 'Auto',
 };
 
+function safeDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? '—' : d.toLocaleString();
+}
+
 export function AlertCenter() {
   const { toasts, removeToast, addToast } = useToast();
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -251,9 +257,9 @@ export function AlertCenter() {
                       </div>
                       <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{alert.message}</p>
                       <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
-                        <span>Created: {alert.created_at ? new Date(alert.created_at).toLocaleString() : '—'}</span>
+                        <span>Created: {safeDate(alert.created_at)}</span>
                         {alert.device_id && <span>Device: {alert.device_id}</span>}
-                        {alert.acknowledged_at && <span>Acked: {new Date(alert.acknowledged_at).toLocaleString()} by {alert.acknowledged_by}</span>}
+                        {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
                       </div>
                     </div>
                   </div>

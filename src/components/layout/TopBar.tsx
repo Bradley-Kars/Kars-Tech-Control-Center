@@ -39,7 +39,9 @@ const toast = (detail: ToastDetail) =>
 
 // Relative timestamp for alert rows
 function timeAgo(iso: string): string {
-  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return 'unknown';
+  const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
   if (s < 60) return `${s}s ago`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ago`;
