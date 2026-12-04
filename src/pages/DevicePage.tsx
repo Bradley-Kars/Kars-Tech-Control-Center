@@ -84,6 +84,7 @@ export function DevicePage() {
 
   switch (deviceId) {
     case 'phone':
+    case 'fold-8':
       return <PhoneDevice />;
     case 'ally':
       return <AllyDevice />;
