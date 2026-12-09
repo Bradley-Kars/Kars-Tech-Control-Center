@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, IconButton } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
-import { DeviceAvatar } from '../ui/Avatar';
+import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
 import { useKiosk } from '../../hooks/useKiosk';
 import {
@@ -126,6 +126,8 @@ export function TopBar({
     getServers().then(setServers).catch(() => {});
   }, []);
 
+  const [alertLoadError, setAlertLoadError] = useState(false);
+
   // Live alerts feed (bell badge + dropdown), refreshed on mount, on every
   // fleet refresh (⌘R / sidebar / dashboard), and when the dropdown opens.
   const refreshAlerts = useCallback(async () => {
@@ -137,8 +139,10 @@ export function TopBar({
           return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
         }),
       );
+      setAlertLoadError(false);
     } catch {
-      // transient backend error — keep last known alerts
+      setAlertLoadError(true);
+      setAlerts([]);
     }
   }, []);
 
@@ -343,6 +347,11 @@ export function TopBar({
       return labels[service] || 'Service';
     }
     if (path.startsWith('/settings')) return 'Settings';
+    if (path === '/alerts') return 'Alerts';
+    if (path === '/fleet-command') return 'Fleet Command';
+    if (path === '/compliance') return 'Patch Compliance';
+    if (path === '/kts-master-control') return 'Ticket Queue';
+    if (path === '/notifications') return 'Notifications';
     return 'KTS Master Control';
   }, [location.pathname]);
 
@@ -440,10 +449,7 @@ export function TopBar({
               aria-label="Quick Actions"
               aria-expanded={showQuickActions}
             >
-              Actions
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={showQuickActions ? 'rotate-180' : ''} style={{ transition: 'transform var(--kts-motion-fast)' }}>
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
+              Quick Actions
             </Button>
           </Tooltip>
 
@@ -655,7 +661,7 @@ export function TopBar({
               className="gap-2 pl-1.5"
             >
               <span className="flex items-center gap-2">
-                <DeviceAvatar type="desktop" name="Bradley" status="online" size="sm" />
+                <Avatar name="Bradley" status="online" size="sm" />
                 <span className="hidden sm:block font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">Bradley</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={showUserMenu ? 'rotate-180' : ''} style={{ transition: 'transform var(--kts-motion-fast)' }}>
                   <polyline points="6 9 12 15 18 9" />
@@ -678,7 +684,7 @@ export function TopBar({
             >
               <div className="px-4 py-3 border-b border-[var(--kts-border-default)]">
                 <div className="flex items-center gap-3">
-                  <DeviceAvatar type="desktop" name="Bradley" status="online" size="base" />
+                  <Avatar name="Bradley Kars" status="online" size="base" />
                   <div>
                     <p className="font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">Bradley Kars</p>
                     <p className="text-[var(--kts-text-tertiary)] text-[var(--kts-font-size-xs)]">admin@karstechsolutions.com</p>

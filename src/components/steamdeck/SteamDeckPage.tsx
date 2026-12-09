@@ -151,8 +151,8 @@ export function SteamDeckPage({ servers }: Props) {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="text-4xl mb-4">🎮</div>
-          <h2 className="text-lg font-heading font-bold mb-2">No Steam Deck Connected</h2>
-          <p className="text-sm text-muted">Add a Steam Deck / ROG Ally server to get started.</p>
+          <h2 className="text-lg font-heading font-bold mb-2">ROG Ally not detected</h2>
+          <p className="text-sm text-muted">Add an ROG Ally / Steam Deck server to get started.</p>
         </div>
       </div>
     );
@@ -166,10 +166,15 @@ export function SteamDeckPage({ servers }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-heading font-bold">{steamdeckServer.name}</h1>
-        <div className="flex items-center gap-3 text-sm text-muted">
-          <span className={`w-2 h-2 rounded-full ${deskflowConnected ? 'bg-green' : 'bg-red'}`} />
-          <span>Deskflow: {deskflowConnected ? 'Connected' : 'Disconnected'}</span>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 p-2 rounded-[var(--kts-radius-md)] bg-[var(--kts-bg-tertiary)]">
+            <span>🎮</span>
+            <span className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-text-primary)]">{steamdeckServer.name}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-muted">
+            <span className={`w-2 h-2 rounded-full ${deskflowConnected ? 'bg-[var(--kts-status-running)]' : 'bg-[var(--kts-text-tertiary)]'}`} />
+            <span>Deskflow: {deskflowConnected ? 'Connected' : 'Disconnected'}</span>
+          </div>
         </div>
       </div>
 
@@ -306,7 +311,7 @@ export function SteamDeckPage({ servers }: Props) {
       </CardSection>
 
       {(summoning || agentStatus) && (
-        <CardSection title="Agent — Steam Library Optimization">
+        <CardSection title="Agent — Library Optimization">
           {summoning && (
             <p className="text-sm text-muted">Launching the KTS optimization agent…</p>
           )}

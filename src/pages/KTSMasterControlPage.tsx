@@ -1,770 +1,694 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState
+} from 'react';
+import { Card, CardSection } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Label } from '../components/ui/Label';
+import { EmptyState } from '../components/ui/EmptyState';
 import { Table } from '../components/ui/Table';
-import type { Column } from '../components/ui/Table';
-import { Modal } from '../components/ui/Modal';
-import {
-  listCustomers,
-  listTickets,
-  getTicket,
-  createTicket,
-  updateTicket,
-  deleteTicket,
-  createComment,
-} from '../lib/bridge';
+import { Badge } from '../components/ui/Badge';
+import { listTickets } from '../lib/bridge';
 import type {
   Customer,
   Ticket,
-  TicketComment,
   TicketStatus,
   TicketPriority,
-  CreateTicketRequest,
-  UpdateTicketRequest,
-  CreateCommentRequest,
+  CreateCommentRequest
 } from '../lib/types';
-
-/* ------------------------------------------------------------------ */
-/* Domain constants — locked enums (do not invent values)             */
-/* ------------------------------------------------------------------ */
-
-const STATUSES: TicketStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
-const PRIORITIES: TicketPriority[] = ['low', 'medium', 'high', 'urgent'];
 
 const STATUS_LABEL: Record<TicketStatus, string> = {
   open: 'Open',
   in_progress: 'In Progress',
   resolved: 'Resolved',
-  closed: 'Closed',
-};
-
-const STATUS_VARIANT: Record<TicketStatus, 'brand' | 'info' | 'success' | 'subtle'> = {
-  open: 'brand',
-  in_progress: 'info',
-  resolved: 'success',
-  closed: 'info',
+  closed: 'Closed'
 };
 
 const PRIORITY_LABEL: Record<TicketPriority, string> = {
   low: 'Low',
   medium: 'Medium',
   high: 'High',
-  urgent: 'Urgent',
+  urgent: 'Urgent'
 };
 
-const PRIORITY_VARIANT: Record<TicketPriority, 'subtle' | 'info' | 'warning' | 'danger'> = {
-  low: 'subtle',
-  medium: 'info',
-  high: 'warning',
-  urgent: 'danger',
-};
+const VIEW_CONFIG: Array<{
+  key: TicketStatus | 'all' | 'unassigned';
+  label: string;
+}> = [
+  { key: 'all', label: 'All tickets' },
+  { key: 'open', label: 'Open' },
+  { key: 'in_progress', label: 'In Progress' },
+  { key: 'resolved', label: 'Resolved' },
+  { key: 'closed', label: 'Closed' },
+  { key: 'unassigned', label: 'Unassigned' },
+];
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                            */
-/* ------------------------------------------------------------------ */
+const DEMO_TICKETS: Ticket[] = [
+  {
+    id: 'demo-001',
+    title: 'Laptop: Windows corruption, drive replacement',
+    description: 'Customer: Dawn Espe\nChannel: email thread\n\nRepair chronology:\n- Initial contact: laptop screen freezing and overheating\n- Hands-on diagnostics: battery and CMOS reset\n- Diagnosis: corrupted Windows installation as primary culprit\n- Quote: $195 for ~3 hours labor',
+    status: 'closed',
+    priority: 'medium',
+    customer_id: 'demo-cust-1',
+    customer: { id: 'demo-cust-1', name: 'Dawn Espe', email: 'dawn@example.com', phone: '555-0101', company: 'Dawn Espe Consulting', status: 'active', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+    created_at: '2026-12-03T03:24:00Z',
+    updated_at: '2026-12-03T03:24:00Z',
+    resolved_at: null,
+    comments: [],
+    assigned_to: 'agent-001',
+  },
+  {
+    id: 'demo-002',
+    title: 'Laptop: screen freezing and overheating, diagnosed as physical damage',
+    description: 'Customer: Theo Johnson\nChannel: phone\n\nScreen freezes during video calls.\nOverheats when charging.\nPhysical damage suspected on hinge area.',
+    status: 'in_progress',
+    priority: 'medium',
+    customer_id: 'demo-cust-2',
+    customer: { id: 'demo-cust-2', name: 'Theo Johnson', email: 'theo@example.com', phone: '555-0102', company: 'Theo Johnson Design', status: 'active', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+    created_at: '2026-11-20T14:30:00Z',
+    updated_at: '2026-12-02T09:15:00Z',
+    resolved_at: null,
+    comments: [
+      {
+        id: 'demo-c-1',
+        ticket_id: 'demo-002',
+        author: 'agent-001',
+        body: 'Receiving unit tomorrow for bench diagnostics.',
+        created_at: '2026-12-01T10:00:00Z',
+      },
+    ],
+    assigned_to: 'agent-001',
+  },
+  {
+    id: 'demo-003',
+    title: 'Email deliverability investigation',
+    description: 'Customer: Rinki V\nChannel: support portal\n\nOutbound emails to Gmail addresses being bounced.\nSPF/DKIM records need review.',
+    status: 'closed',
+    priority: 'high',
+    customer_id: 'demo-cust-3',
+    customer: { id: 'demo-cust-3', name: 'Rinki V', email: 'rinki@example.com', phone: '555-0103', company: 'Rinki V LLC', status: 'active', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+    created_at: '2026-11-15T08:00:00Z',
+    updated_at: '2026-11-20T16:45:00Z',
+    resolved_at: '2026-11-20T16:45:00Z',
+    comments: [],
+    assigned_to: 'agent-002',
+  },
+];
 
-function fmtDate(iso?: string | null): string {
-  if (!iso) return '—';
+function formatDateTime(iso?: string): string {
+  if (!iso) return '';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function fmtDateTime(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (isNaN(d.getTime())) return '';
   return d.toLocaleString(undefined, {
-    month: 'short', day: 'numeric', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
-function shortId(id?: string | null): string {
-  if (!id) return '—';
-  return id.slice(0, 8);
+function formatTimeAgo(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const now = new Date();
+  const seconds = Math.floor((now.getTime() - d.getTime()) / 1000);
+  if (seconds < 60) return 'Just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hrs ago`;
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours > 0 ? `${days} days ${remainingHours} hrs ago` : `${days} days ago`;
 }
 
-/* Enriched ticket row: API embeds `customer`; types.ts may not declare it. */
-type TicketRow = Ticket & { customer?: Customer | null };
+export function TicketQueuePage() {
+  const [demoMode, setDemoMode] = useState(false);
+  useEffect(() => {
+    setDemoMode(typeof window !== 'undefined' && window.location.search.includes('demo=1'));
+  }, []);
 
-/* ------------------------------------------------------------------ */
-/* KTS Master Control — dense ticket triage dashboard                 */
-/* Queue table + detail modal (not crammed inline).                   */
-/* ------------------------------------------------------------------ */
-
-export function KTSMasterControlPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [tickets, setTickets] = useState<TicketRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
-  const [filterStatus, setFilterStatus] = useState<TicketStatus | ''>('');
+  const [view, setView] = useState<TicketStatus | 'all' | 'unassigned'>('all');
   const [filterPriority, setFilterPriority] = useState<TicketPriority | ''>('');
-  const [filterCustomer, setFilterCustomer] = useState<string>('');
   const [filterSearch, setFilterSearch] = useState('');
 
-  // Detail modal
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [selected, setSelected] = useState<TicketRow | null>(null);
-  const [comments, setComments] = useState<TicketComment[]>([]);
   const [commentBody, setCommentBody] = useState('');
   const [commenting, setCommenting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
-  // Edit mode (title / description / assigned)
-  const [editing, setEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState('');
-  const [editDescription, setEditDescription] = useState('');
-  const [editAssigned, setEditAssigned] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
+  const [openCreate, setOpenCreate] = useState(false);
+  const [openEditTitle, setOpenEditTitle] = useState<{ id: string; title: string } | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
-  // Create modal
-  const [createOpen, setCreateOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [newCustomerId, setNewCustomerId] = useState('');
-  const [newTitle, setNewTitle] = useState('');
-  const [newDescription, setNewDescription] = useState('');
-  const [newPriority, setNewPriority] = useState<TicketPriority>('medium');
-  const [newInternal, setNewInternal] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
-  /* ----------------------------- load ----------------------------- */
+  const loadCustomers = useCallback(async () => {
+    if (demoMode) {
+      setCustomers(DEMO_TICKETS.map((t) => t.customer!).filter(Boolean));
+      return;
+    }
+    try {
+      const data = await listCustomers();
+      setCustomers(data || []);
+    } catch {
+      setCustomers([]);
+    }
+  }, [demoMode]);
 
-  const loadAll = useCallback(async () => {
+  const loadTickets = useCallback(async () => {
+    const isDemo = typeof window !== 'undefined' && window.location.search.includes('demo=1');
     setLoading(true);
     setError(null);
     try {
-      const [custRes, ticketRes] = await Promise.all([listCustomers(), listTickets()]);
-      setCustomers(Array.isArray(custRes) ? custRes : []);
-      setTickets(Array.isArray(ticketRes) ? ticketRes : []);
+      let data: Ticket[];
+      if (isDemo) {
+        data = DEMO_TICKETS;
+        setCustomers(DEMO_TICKETS.map((t) => t.customer!).filter(Boolean));
+      } else {
+        const query: Record<string, string> = {};
+        if (view !== 'all' && view !== 'unassigned') {
+          query.status = view;
+        }
+        if (filterPriority) query.priority = filterPriority;
+        if (filterSearch) query.search = filterSearch;
+        data = await listTickets(query as never);
+      }
+      setTickets(data || []);
+      if (!selectedTicket && data.length > 0) {
+        setSelectedTicket(data[0]);
+        setFocusedIndex(0);
+      } else if (data.length === 0) {
+        setSelectedTicket(null);
+        setFocusedIndex(null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load tickets');
+      setTickets([]);
+      setSelectedTicket(null);
+      setFocusedIndex(null);
+      setError(
+        err instanceof Error ? err.message : 'Failed to load tickets',
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [demoMode, view, filterPriority, filterSearch, selectedTicket]);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  const handleRefresh = () => loadTickets();
 
-  /* ------------------------ customer resolution ------------------- */
+  useEffect(() => {
+    loadCustomers();
+    loadTickets();
+  }, [loadCustomers, loadTickets]);
 
-  const customerById = useMemo(() => {
-    const map = new Map<string, Customer>();
-    customers.forEach((c) => map.set(c.id, c));
-    return map;
-  }, [customers]);
-
-  const resolveCustomer = useCallback(
-    (t: TicketRow): Customer | null => {
-      if (t.customer) return t.customer;
-      const cid = (t as unknown as { customer_id?: string | null }).customer_id;
-      if (cid && customerById.has(cid)) return customerById.get(cid)!;
-      return null;
-    },
-    [customerById],
-  );
-
-  /* --------------------------- filter ----------------------------- */
-
-  const filtered = useMemo(() => {
-    const q = filterSearch.trim().toLowerCase();
+  const filteredTickets = useMemo(() => {
     return tickets.filter((t) => {
-      if (filterStatus && t.status !== filterStatus) return false;
-      if (filterPriority && t.priority !== filterPriority) return false;
-      if (filterCustomer === '__unassigned__') {
-        const cid = (t as unknown as { customer_id?: string | null }).customer_id;
-        if (cid) return false;
-      } else if (filterCustomer) {
-        const cust = resolveCustomer(t);
-        if (!cust || cust.id !== filterCustomer) return false;
+      if (view === 'unassigned') {
+        return !t.customer_id;
       }
-      if (q) {
-        const cust = resolveCustomer(t);
-        const hay = `${t.title} ${t.description} ${cust?.name ?? ''} ${cust?.email ?? ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (view !== 'all' && t.status !== view) return false;
+      if (filterPriority && t.priority !== filterPriority) return false;
+      if (filterSearch) {
+        const q = filterSearch.toLowerCase();
+        const c = customers.find((c) => c.id === t.customer_id);
+        if (
+          !t.title.toLowerCase().includes(q) &&
+          !t.description.toLowerCase().includes(q) &&
+          !c?.name.toLowerCase().includes(q) &&
+          !c?.email.toLowerCase().includes(q)
+        )
+          return false;
       }
       return true;
     });
-  }, [tickets, filterStatus, filterPriority, filterCustomer, filterSearch, resolveCustomer]);
+  }, [tickets, view, filterPriority, filterSearch, customers]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<TicketStatus, number> = { open: 0, in_progress: 0, resolved: 0, closed: 0 };
-    tickets.forEach((t) => { counts[t.status] = (counts[t.status] ?? 0) + 1; });
+    for (const t of tickets) counts[t.status] = (counts[t.status] ?? 0) + 1;
     return counts;
   }, [tickets]);
 
-  /* --------------------------- detail ----------------------------- */
+  const viewCounts: Record<string, number> = useMemo(() => {
+    return {
+      all: tickets.length,
+      open: statusCounts.open,
+      in_progress: statusCounts.in_progress,
+      resolved: statusCounts.resolved,
+      closed: statusCounts.closed,
+      unassigned: tickets.filter((t) => !t.customer_id).length,
+    };
+  }, [tickets, statusCounts]);
 
-  const openDetail = useCallback(async (t: TicketRow) => {
-    setSelected(t);
-    setDetailOpen(true);
-    setEditing(false);
-    setCommentBody('');
-    setComments([]);
-    try {
-      const full = await getTicket(t.id);
-      if (full) {
-        setSelected(full as TicketRow);
-        setComments(Array.isArray(full.comments) ? full.comments : []);
-      }
-    } catch {
-      // keep row-level data if detail fetch fails
+  const handleSelectTicket = useCallback((ticket: Ticket) => {
+    setSelectedTicket(ticket);
+    const idx = filteredTickets.findIndex((x) => x.id === ticket.id);
+    setFocusedIndex(idx >= 0 ? idx : 0);
+  }, [filteredTickets]);
+
+  const handleViewClick = useCallback((key: TicketStatus | 'all' | 'unassigned') => {
+    setView(key);
+    setFilterPriority('');
+    setFilterSearch('');
+  }, []);
+
+  const handleCreateTicket = async () => {
+    if (openCreate) {
+      setOpenCreate(false);
+      return;
     }
-  }, []);
+    setOpenCreate(true);
+  };
 
-  const closeDetail = useCallback(() => {
-    setDetailOpen(false);
-    setSelected(null);
-    setEditing(false);
-  }, []);
-
-  const patchSelected = useCallback(
-    async (updates: UpdateTicketRequest) => {
-      if (!selected) return;
+  const handleUpdateTicket = useCallback(
+    async (id: string, updates: { title?: string; description?: string; status?: TicketStatus; priority?: TicketPriority; assigned_to?: string }) => {
       try {
-        const updated = await updateTicket(selected.id, updates);
-        const merged = { ...selected, ...updated } as TicketRow;
-        setSelected(merged);
-        setTickets((prev) => prev.map((t) => (t.id === selected.id ? merged : t)));
+        const updated = await updateTicket(id, updates);
+        setTickets((prev) => prev.map((t) => (t.id === id ? updated : t)));
+        setSelectedTicket((prev) => (prev?.id === id ? updated : prev));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to update ticket');
       }
     },
-    [selected],
+    []
   );
 
-  const beginEdit = useCallback(() => {
-    if (!selected) return;
-    setEditTitle(selected.title);
-    setEditDescription(selected.description ?? '');
-    setEditAssigned(selected.assigned_to ?? '');
-    setEditing(true);
-  }, [selected]);
-
-  const saveEdit = useCallback(async () => {
-    if (!selected) return;
-    setSavingEdit(true);
-    try {
-      const payload: UpdateTicketRequest = {
-        title: editTitle.trim(),
-        description: editDescription.trim(),
-        assigned_to: editAssigned.trim() || undefined,
-      };
-      const updated = await updateTicket(selected.id, payload);
-      const merged = { ...selected, ...updated } as TicketRow;
-      setSelected(merged);
-      setTickets((prev) => prev.map((t) => (t.id === selected.id ? merged : t)));
-      setEditing(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save ticket');
-    } finally {
-      setSavingEdit(false);
+  const handleSaveTitle = async () => {
+    if (!openEditTitle || !editTitleValue.trim()) {
+      setOpenEditTitle(null);
+      return;
     }
-  }, [selected, editTitle, editDescription, editAssigned]);
+    await handleUpdateTicket(openEditTitle.id, { title: editTitleValue.trim() });
+    setOpenEditTitle(null);
+  };
 
-  const confirmDelete = useCallback(async () => {
-    if (!selected) return;
-    // Gate (change-guard #2): confirm with the exact title + id.
-    const ok = window.confirm(
-      `Delete this ticket permanently?\n\n"${selected.title}"\nID: ${selected.id}\n\nThis cannot be undone.`,
-    );
-    if (!ok) return;
-    setDeleting(true);
+  const handleDeleteTicket = async () => {
+    if (!deleteConfirmId) return;
+    if (!window.confirm(`Delete ticket "${deleteConfirmId}"?`)) {
+      setDeleteConfirmId(null);
+      return;
+    }
+    setDeleting(deleteConfirmId);
     try {
-      await deleteTicket(selected.id);
-      setTickets((prev) => prev.filter((t) => t.id !== selected.id));
-      closeDetail();
+      await deleteTicket(deleteConfirmId);
+      setTickets((prev) => prev.filter((t) => t.id !== deleteConfirmId));
+      setSelectedTicket((prev) => (prev?.id === deleteConfirmId ? null : prev));
+      setFocusedIndex(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete ticket');
     } finally {
-      setDeleting(false);
+      setDeleting(null);
+      setDeleteConfirmId(null);
     }
-  }, [selected, closeDetail]);
+  };
 
-  const addComment = useCallback(async () => {
-    if (!selected || !commentBody.trim()) return;
+  const handleAddComment = useCallback(async () => {
+    if (!selectedTicket || !commentBody.trim()) return;
     setCommenting(true);
     try {
-      const payload: CreateCommentRequest = { author: 'agent@kts.local', body: commentBody.trim() };
-      const created = await createComment(selected.id, payload);
-      setComments((prev) => [...prev, created]);
+      const payload: CreateCommentRequest = { author: 'agent-001', body: commentBody.trim() };
+      await createComment(selectedTicket.id, payload);
       setCommentBody('');
+      const refreshed = await getTicket(selectedTicket.id);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === selectedTicket.id ? refreshed : t))
+      );
+      setSelectedTicket((prev) => (prev?.id === selectedTicket.id ? refreshed : prev));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add comment');
     } finally {
       setCommenting(false);
     }
-  }, [selected, commentBody]);
+  }, [selectedTicket, commentBody]);
 
-  /* --------------------------- create ----------------------------- */
+  const isViewActive = (key: TicketStatus | 'all' | 'unassigned') => key === view;
 
-  const submitCreate = useCallback(async () => {
-    if (!newTitle.trim()) return;
-    if (!newInternal && !newCustomerId) {
-      setError('Select a customer, or mark the ticket Internal.');
-      return;
-    }
-    setCreating(true);
-    try {
-      const payload: CreateTicketRequest = {
-        title: newTitle.trim(),
-        description: newDescription.trim(),
-        priority: newPriority,
-        ...(newInternal ? { internal: true } : { customer_id: newCustomerId }),
-      };
-      const created = await createTicket(payload);
-      setTickets((prev) => [created as TicketRow, ...prev]);
-      setCreateOpen(false);
-      setNewTitle('');
-      setNewDescription('');
-      setNewPriority('medium');
-      setNewCustomerId('');
-      setNewInternal(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create ticket');
-    } finally {
-      setCreating(false);
-    }
-  }, [newCustomerId, newTitle, newDescription, newPriority, newInternal]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (filteredTickets.length === 0) return;
+        const current = focusedIndex ?? 0;
+        const next = e.key === 'ArrowUp' ? Math.max(0, current - 1) : Math.min(filteredTickets.length - 1, current + 1);
+        setFocusedIndex(next);
+        setSelectedTicket(filteredTickets[next]);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (focusedIndex !== null && filteredTickets[focusedIndex]) {
+          setSelectedTicket(filteredTickets[focusedIndex]);
+        }
+      } else if (e.key === '/') {
+        e.preventDefault();
+        const searchInput = document.querySelector('.kts-search-input') as HTMLInputElement | null;
+        searchInput?.focus();
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        setOpenCreate(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [filteredTickets, focusedIndex]);
 
-  /* --------------------------- columns ---------------------------- */
-
-  const columns: Column<TicketRow>[] = useMemo(
-    () => [
-      {
-        key: 'id',
-        header: 'ID',
-        width: '104px',
-        cell: (row) => (
-          <span className="font-[var(--kts-font-mono)] text-[var(--kts-text-secondary)]" title={row.id}>
-            {shortId(row.id)}
-          </span>
-        ),
-      },
-      {
-        key: 'customer',
-        header: 'Customer',
-        width: '170px',
-        cell: (row) => {
-          const cust = resolveCustomer(row);
-          return cust ? (
-            <span className="text-[var(--kts-text-primary)]">{cust.name}</span>
-          ) : (
-            <span className="text-[var(--kts-text-secondary)] italic">Unassigned</span>
-          );
-        },
-      },
-      {
-        key: 'title',
-        header: 'Title',
-        minWidth: '240px',
-        cell: (row) => (
-          <span className="text-[var(--kts-text-primary)] font-medium" title={row.title}>
-            {row.title}
-          </span>
-        ),
-      },
-      {
-        key: 'status',
-        header: 'Status',
-        width: '130px',
-        cell: (row) => (
-          <Badge variant={STATUS_VARIANT[row.status]} size="sm" className="whitespace-nowrap">
-            {STATUS_LABEL[row.status]}
-          </Badge>
-        ),
-      },
-      {
-        key: 'priority',
-        header: 'Priority',
-        width: '110px',
-        cell: (row) => (
-          <Badge variant={PRIORITY_VARIANT[row.priority]} size="sm" className="whitespace-nowrap">
-            {PRIORITY_LABEL[row.priority]}
-          </Badge>
-        ),
-      },
-      {
-        key: 'assigned_to',
-        header: 'Assigned',
-        width: '120px',
-        cell: (row) =>
-          row.assigned_to ? (
-            <span className="font-[var(--kts-font-mono)] text-[var(--kts-text-secondary)]" title={row.assigned_to}>
-              {shortId(row.assigned_to)}
-            </span>
-          ) : (
-            <span className="text-[var(--kts-text-secondary)] italic">Unassigned</span>
-          ),
-      },
-      {
-        key: 'updated_at',
-        header: 'Updated',
-        width: '130px',
-        cell: (row) => (
-          <span className="text-[var(--kts-text-secondary)] font-[var(--kts-font-mono)] whitespace-nowrap">
-            {fmtDate(row.updated_at)}
-          </span>
-        ),
-      },
-    ],
-    [resolveCustomer],
-  );
-
-  const selectedCustomer = selected ? resolveCustomer(selected) : null;
-
-  /* ----------------------------- render --------------------------- */
+  // Error state — full page banner, no "No tickets" text when request failed
+  if (error) {
+    return (
+      <div className="kts-ticket-queue h-full w-full flex flex-col p-6" data-testid="kts-ticket-queue">
+        <Card variant="red" className="p-4 mx-4">
+          <div className="flex items-start gap-3">
+            <span className="text-lg">⚠</span>
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-[var(--kts-text-primary)]">{error}</div>
+              <Button variant="ghost" size="sm" onClick={() => setError(null)}>Dismiss</Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5 p-6 h-full overflow-hidden" data-testid="kts-master-control">
-      {/* Page header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1
-            className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-text-primary)]"
-            style={{ fontSize: 'var(--kts-font-size-3xl)' }}
-          >
-            Ticket Queue
-          </h1>
-          <p className="text-[var(--kts-text-secondary)] mt-1" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
-            {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
-            {' · '}
-            {statusCounts.open} open · {statusCounts.in_progress} in progress · {statusCounts.resolved} resolved
-          </p>
+    <div className="kts-ticket-queue h-full w-full flex flex-col gap-0 p-0" data-testid="kts-ticket-queue">
+      {/* Left rail: Views + Customers + New Ticket */}
+      <aside className="lg:flex lg:w-[320px] bg-[var(--kts-bg-secondary)] border-r border-[var(--kts-border-default)] flex-shrink-0">
+        <div className="p-4 space-y-6">
+          {/* Views */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em]">Views</span>
+            <div className="flex flex-col gap-1">
+              {VIEW_CONFIG.map((v) => {
+                const active = isViewActive(v.key);
+                return (
+                  <Button
+                    key={v.key}
+                    variant={active ? 'primary' : 'ghost'}
+                    size="sm"
+                    onClick={() => handleViewClick(v.key)}
+                    className="w-full text-left justify-start"
+                  >
+                    {v.label}
+                    <span className="ml-auto text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                      {viewCounts[v.key]}
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Customers */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em]">Customers</span>
+            <div className="flex flex-col gap-1">
+              {customers.map((c) => {
+                const count = tickets.filter((t) => t.customer_id === c.id).length;
+                return (
+                  <Button
+                    key={c.id}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedTicket(null);
+                      setFocusedIndex(null);
+                    }}
+                    className="w-full text-left justify-start"
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="truncate">{c.name}</span>
+                      <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)]">{count}</span>
+                    </div>
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-2 flex-nowrap">
-          <Button variant="ghost" size="sm" onClick={loadAll} className="whitespace-nowrap">
-            Refresh
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)} className="whitespace-nowrap">
+
+        <div className="p-4 border-t border-[var(--kts-border-default)]">
+          <Button variant="amber" size="sm" onClick={handleCreateTicket} className="w-full">
             + New Ticket
           </Button>
         </div>
+      </aside>
+
+      {/* Main content: Ticket list + Right pane */}
+      <div className="flex-1 flex flex-col h-full overflow-hidden">
+        {/* Ticket list header */}
+        <header className="flex items-center justify-between gap-4 px-4 py-3 bg-[var(--kts-bg-secondary)] border-b border-[var(--kts-border-default)] z-10 shrink-0">
+          <div className="flex items-center gap-4 shrink-0">
+            <h1 className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-font-size-2xl)] text-[var(--kts-text-primary)] tracking-tight">
+              Tickets
+            </h1>
+            <p className="text-[var(--kts-text-secondary)] mt-1">
+              {filteredTickets.length} ticket{filteredTickets.length !== 1 ? 's' : ''}
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="relative flex-1 w-[260px]">
+              <Input
+                placeholder="Search tickets… (/ to focus)"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.currentTarget.value)}
+                className="w-full pl-9 kts-search-input"
+              />
+              <div className="absolute left-2.5 top-2.5 text-[var(--kts-text-tertiary)]">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleRefresh}>Refresh</Button>
+          </div>
+        </header>
+
+        {/* Ticket list */}
+        <div className="flex-1 overflow-y-auto border-b border-[var(--kts-border-default)] bg-[var(--kts-bg-secondary)] px-4 py-3">
+          {filteredTickets.length === 0 && !loading && !error && (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <EmptyState
+                icon={<span className="text-2xl opacity-20">🎫</span>}
+                title="No tickets match the current filters"
+                message="Adjust your filters or reset them to see all tickets."
+                tone="default"
+              />
+            </div>
+          )}
+          {filteredTickets.length > 0 && (
+            <Table
+              columns={[
+                {
+                  key: 'customer',
+                  header: 'Customer',
+                  width: '180px',
+                  cell: (t: Ticket) => {
+                    const c = customers.find((x) => x.id === t.customer_id);
+                    return c?.name ?? 'Unassigned';
+                  },
+                },
+                {
+                  key: 'title',
+                  header: 'Title',
+                  width: '300px',
+                  cell: (t: Ticket) => t.title,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  width: '100px',
+                  cell: (t: Ticket) => (
+                    <Badge status={t.status} size="xs"/>
+                  ),
+                },
+                {
+                  key: 'priority',
+                  header: 'Priority',
+                  width: '80px',
+                  cell: (t: Ticket) => (
+                    <Badge priority={t.priority} size="xs"/>
+                  ),
+                },
+                {
+                  key: 'updated',
+                  header: 'Updated',
+                  width: '100px',
+                  cell: (t: Ticket) => formatTimeAgo(t.updated_at),
+                },
+              ]}
+              data={filteredTickets}
+              keyAccessor={(t) => t.id}
+              rowClassName={(t) => {
+                const isSelected = selectedTicket?.id === t.id;
+                const isFocused = focusedIndex !== null && filteredTickets[focusedIndex]?.id === t.id;
+                return [
+                  isSelected ? 'bg-[var(--kts-amber)]' : '',
+                  isFocused ? 'ring-2 ring-[var(--kts-teal)] ring-offset-2 ring-offset-[var(--kts-bg-secondary)]' : '',
+                ].filter(Boolean).join(' ');
+              }}
+              onRowClick={(t) => handleSelectTicket(t)}
+            />
+          )}
+        </div>
       </div>
 
-      {error && (
-        <Card variant="red" className="p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[var(--kts-text-primary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
-              ⚠ {error}
-            </span>
-            <Button variant="ghost" size="xs" onClick={() => setError(null)}>Dismiss</Button>
-          </div>
-        </Card>
-      )}
-
-      {/* Toolbar — filters, each its own control, no wrap */}
-      <Card padded={false} className="px-4 py-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="f-status" className="whitespace-nowrap">Status</Label>
-            <select
-              id="f-status"
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.currentTarget.value as TicketStatus | '')}
-              className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-2 py-1 text-[var(--kts-text-primary)] whitespace-nowrap"
-              style={{ fontSize: 'var(--kts-font-size-sm)' }}
-            >
-              <option value="">All</option>
-              {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Label htmlFor="f-priority" className="whitespace-nowrap">Priority</Label>
-            <select
-              id="f-priority"
-              value={filterPriority}
-              onChange={(e) => setFilterPriority(e.currentTarget.value as TicketPriority | '')}
-              className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-2 py-1 text-[var(--kts-text-primary)] whitespace-nowrap"
-              style={{ fontSize: 'var(--kts-font-size-sm)' }}
-            >
-              <option value="">All</option>
-              {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Label htmlFor="f-customer" className="whitespace-nowrap">Customer</Label>
-            <select
-              id="f-customer"
-              value={filterCustomer}
-              onChange={(e) => setFilterCustomer(e.currentTarget.value)}
-              className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-2 py-1 text-[var(--kts-text-primary)] whitespace-nowrap"
-              style={{ fontSize: 'var(--kts-font-size-sm)', minWidth: '150px' }}
-            >
-              <option value="">All</option>
-              <option value="__unassigned__">Unassigned</option>
-              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-
-          <div className="flex-1 min-w-[180px]">
-            <Input
-              placeholder="Search tickets…"
-              value={filterSearch}
-              onChange={(e) => setFilterSearch(e.currentTarget.value)}
-              size="sm"
-            />
-          </div>
-        </div>
-      </Card>
-
-      {/* Queue table */}
-      <Card padded={false} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--kts-border-default)] flex items-center justify-between">
-          <span className="kicker text-[var(--kts-brand-primary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
-            {filtered.length} shown
-          </span>
-        </div>
-        <div className="flex-1 min-h-0 overflow-auto">
-          <Table
-            columns={columns}
-            data={filtered}
-            keyAccessor={(row) => row.id}
-            onRowClick={openDetail}
-            loading={loading}
-            emptyMessage="No tickets match the current filters."
-            striped
-            hoverable
-          />
-        </div>
-      </Card>
-
-      {/* ------------------------- Detail modal --------------------- */}
-      <Modal
-        isOpen={detailOpen}
-        onClose={closeDetail}
-        size="xl"
-        title={selected ? selected.title : 'Ticket'}
-        description={selected ? `${shortId(selected.id)} · created ${fmtDateTime(selected.created_at)}` : undefined}
-        footer={
-          <div className="flex items-center justify-between gap-3 w-full">
-            <div className="flex gap-2">
-              {!editing ? (
-                <Button variant="outline" size="sm" onClick={beginEdit} className="whitespace-nowrap">Edit</Button>
-              ) : (
-                <>
-                  <Button variant="primary" size="sm" onClick={saveEdit} loading={savingEdit} className="whitespace-nowrap">Save</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setEditing(false)} className="whitespace-nowrap">Cancel</Button>
-                </>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button variant="danger" size="sm" onClick={confirmDelete} loading={deleting} className="whitespace-nowrap">
-                Delete
-              </Button>
-              <Button variant="ghost" size="sm" onClick={closeDetail} className="whitespace-nowrap">Close</Button>
-            </div>
-          </div>
-        }
-      >
-        {selected && (
-          <div className="flex flex-col gap-5">
-            {/* Status / priority / assigned row */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1">
-                <Label>Status</Label>
-                <select
-                  value={selected.status}
-                  onChange={(e) => patchSelected({ status: e.currentTarget.value as TicketStatus })}
-                  className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
-                  style={{ fontSize: 'var(--kts-font-size-sm)' }}
-                >
-                  {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <Label>Priority</Label>
-                <select
-                  value={selected.priority}
-                  onChange={(e) => patchSelected({ priority: e.currentTarget.value as TicketPriority })}
-                  className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
-                  style={{ fontSize: 'var(--kts-font-size-sm)' }}
-                >
-                  {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <Label>Assigned agent</Label>
-                {editing ? (
-                  <Input value={editAssigned} onChange={(e) => setEditAssigned(e.currentTarget.value)} size="sm" placeholder="agent UUID (optional)" />
-                ) : (
-                  <div
-                    className="px-3 py-2 rounded-[var(--kts-radius-base)] bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] font-[var(--kts-font-mono)] text-[var(--kts-text-secondary)]"
-                    style={{ fontSize: 'var(--kts-font-size-sm)' }}
-                  >
-                    {selected.assigned_to ? shortId(selected.assigned_to) : 'Unassigned'}
+      {/* Right pane: Ticket detail (reading pane) */}
+      {selectedTicket && (
+        <div className="flex-1 flex flex-col bg-[var(--kts-bg-primary)] border-l border-[var(--kts-border-default)] overflow-hidden">
+          <div className="p-4 border-b border-[var(--kts-border-default)] flex items-start justify-between gap-4 shrink-0">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 w-10 h-10 rounded-md flex items-center justify-center bg-[var(--kts-bg-tertiary)] font-[var(--kts-font-mono)] font-bold text-[var(--kts-font-size-xs)]">
+                  {selectedTicket.customer?.name.slice(0, 1).toUpperCase() ?? '?'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-font-size-lg)] text-[var(--kts-text-primary)] tracking-tight leading-snug">
+                    {selectedTicket.title}
+                  </h2>
+                  <div className="flex items-center gap-3 mt-1">
+                    <Badge status={selectedTicket.status} size="xs"/>
+                    <Badge priority={selectedTicket.priority} size="xs"/>
+                    <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                      {formatDateTime(selectedTicket.created_at)}
+                    </span>
                   </div>
-                )}
+                  <p className="text-[var(--kts-text-secondary)] text-[var(--kts-font-size-sm)] mt-1 whitespace-pre-line">{selectedTicket.description}</p>
+                </div>
+              </div>
+              <div className="flex items-end gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setOpenEditTitle({ id: selectedTicket.id, title: selectedTicket.title })}>
+                  Edit Title
+                </Button>
+                <Button variant="danger" size="sm" onClick={() => setDeleteConfirmId(selectedTicket.id)}>
+                  Delete
+                </Button>
               </div>
             </div>
+          </div>
 
-            {/* Customer contact block */}
-            <div className="rounded-[var(--kts-radius-base)] bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] p-4">
-              <div className="kicker text-[var(--kts-brand-primary)] mb-2" style={{ fontSize: 'var(--kts-font-size-xs)' }}>Customer</div>
-              {selectedCustomer ? (
-                <div className="flex flex-col gap-1">
-                  <span className="text-[var(--kts-text-primary)] font-semibold">{selectedCustomer.name}</span>
-                  <span className="text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-sm)' }}>{selectedCustomer.email}</span>
-                  {selectedCustomer.phone && (
-                    <span className="text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>{selectedCustomer.phone}</span>
-                  )}
+          {/* Comments + composer */}
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-[200px] overflow-y-auto p-4">
+              {(selectedTicket.comments ?? []).length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-center py-12">
+                  <div className="text-[var(--kts-text-tertiary)]">No comments yet.</div>
+                  <p className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] mt-2">Be the first to add a comment.</p>
                 </div>
               ) : (
-                <span className="text-[var(--kts-text-secondary)] italic">
-                  {selected.internal ? 'Internal ticket — no customer by design' : 'Unassigned — no customer linked'}
-                </span>
-              )}
-            </div>
-
-            {/* Title (edit) + description */}
-            <div className="flex flex-col gap-1">
-              {editing && (
-                <div className="flex flex-col gap-1 mb-2">
-                  <Label>Title</Label>
-                  <Input value={editTitle} onChange={(e) => setEditTitle(e.currentTarget.value)} size="sm" />
-                </div>
-              )}
-              <Label>Description</Label>
-              {editing ? (
-                <textarea
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.currentTarget.value)}
-                  rows={5}
-                  className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
-                  style={{ fontSize: 'var(--kts-font-size-sm)' }}
-                />
-              ) : (
-                <p className="text-[var(--kts-text-secondary)] whitespace-pre-wrap" style={{ fontSize: 'var(--kts-font-size-sm)', lineHeight: 1.6 }}>
-                  {selected.description || '—'}
-                </p>
-              )}
-            </div>
-
-            {/* Timestamps */}
-            <div className="grid grid-cols-2 gap-4 text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
-              <div><span className="font-[var(--kts-font-mono)]">Created: </span>{fmtDateTime(selected.created_at)}</div>
-              <div><span className="font-[var(--kts-font-mono)]">Resolved: </span>{selected.resolved_at ? fmtDateTime(selected.resolved_at) : '—'}</div>
-            </div>
-
-            {/* Comments */}
-            <div className="flex flex-col gap-3 border-t border-[var(--kts-border-default)] pt-4">
-              <div className="kicker text-[var(--kts-brand-primary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
-                Comments · {comments.length}
-              </div>
-              <div className="flex flex-col gap-3 max-h-[240px] overflow-y-auto">
-                {comments.length === 0 ? (
-                  <span className="text-[var(--kts-text-tertiary)] italic" style={{ fontSize: 'var(--kts-font-size-sm)' }}>No comments yet.</span>
-                ) : (
-                  comments.map((c) => (
-                    <div key={c.id} className="rounded-[var(--kts-radius-base)] bg-[var(--kts-bg-tertiary)] p-3">
-                      <div className="flex items-baseline justify-between gap-2 mb-1">
-                        <span className="text-[var(--kts-text-primary)] font-semibold" style={{ fontSize: 'var(--kts-font-size-xs)' }}>{c.author}</span>
-                        <span className="text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>{fmtDateTime(c.created_at)}</span>
+                <div className="space-y-4">
+                  {(selectedTicket.comments ?? []).map((c) => (
+                    <div key={c.id} className="flex gap-3">
+                      <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center bg-[var(--kts-bg-tertiary)] text-[var(--kts-font-size-xs)] font-semibold">
+                        {c.author.slice(0, 1).toUpperCase()}
                       </div>
-                      <p className="text-[var(--kts-text-secondary)] whitespace-pre-wrap" style={{ fontSize: 'var(--kts-font-size-sm)' }}>{c.body}</p>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">{c.author}</span>
+                          <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">{formatDateTime(c.created_at)}</span>
+                        </div>
+                        <p className="text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)] leading-relaxed mt-1">{c.body}</p>
+                      </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-[var(--kts-border-default)] p-4 bg-[var(--kts-bg-secondary)]">
               <div className="flex flex-col gap-2">
-                <textarea
-                  value={commentBody}
-                  onChange={(e) => setCommentBody(e.currentTarget.value)}
-                  rows={3}
-                  placeholder="Write a comment…"
-                  className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
-                  style={{ fontSize: 'var(--kts-font-size-sm)' }}
-                />
-                <div>
-                  <Button variant="primary" size="sm" onClick={addComment} loading={commenting} disabled={!commentBody.trim()} className="whitespace-nowrap">
-                    Post comment
+                <label className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em]">Add a comment</label>
+                <div className="relative">
+                  <textarea
+                    value={commentBody}
+                    onChange={(e) => setCommentBody(e.currentTarget.value)}
+                    placeholder="Write a comment…"
+                    className="w-full border border-[var(--kts-border-default)] rounded-md bg-[var(--kts-bg-secondary)] p-3 text-[var(--kts-text-secondary)] text-sm focus:border-[var(--kts-teal)] focus:ring-0 min-h-[80px]"
+                    rows={3}
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleAddComment}
+                    disabled={!commentBody.trim() || commenting}
+                    loading={commenting}
+                  >
+                    Send
                   </Button>
                 </div>
               </div>
             </div>
           </div>
-        )}
-      </Modal>
-
-      {/* ------------------------- Create modal --------------------- */}
-      <Modal
-        isOpen={createOpen}
-        onClose={() => setCreateOpen(false)}
-        size="lg"
-        title="New Ticket"
-        description="Agent-created — customer does not self-submit."
-        footer={
-          <div className="flex justify-end gap-2 w-full">
-            <Button variant="ghost" size="sm" onClick={() => setCreateOpen(false)} className="whitespace-nowrap">Cancel</Button>
-            <Button variant="primary" size="sm" onClick={submitCreate} loading={creating} disabled={!newTitle.trim() || (!newInternal && !newCustomerId)} className="whitespace-nowrap">
-              Create ticket
-            </Button>
-          </div>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <Label>Customer</Label>
-              <select
-                value={newCustomerId}
-                disabled={newInternal}
-                onChange={(e) => setNewCustomerId(e.currentTarget.value)}
-                className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)] disabled:opacity-50"
-                style={{ fontSize: 'var(--kts-font-size-sm)' }}
-              >
-                <option value="">{newInternal ? 'Internal — no customer' : 'Select customer…'}</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <label className="flex items-center gap-2 mt-1 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={newInternal}
-                  onChange={(e) => { setNewInternal(e.currentTarget.checked); if (e.currentTarget.checked) setNewCustomerId(''); }}
-                  style={{ accentColor: 'var(--kts-brand-primary)' }}
-                />
-                <span className="text-[var(--kts-text-secondary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>
-                  Internal ticket (no customer)
-                </span>
-              </label>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label>Priority</Label>
-              <select
-                value={newPriority}
-                onChange={(e) => setNewPriority(e.currentTarget.value as TicketPriority)}
-                className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
-                style={{ fontSize: 'var(--kts-font-size-sm)' }}
-              >
-                {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label>Title</Label>
-            <Input value={newTitle} onChange={(e) => setNewTitle(e.currentTarget.value)} size="sm" placeholder="Short summary" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label>Description</Label>
-            <textarea
-              value={newDescription}
-              onChange={(e) => setNewDescription(e.currentTarget.value)}
-              rows={4}
-              placeholder="Describe the issue…"
-              className="bg-[var(--kts-bg-tertiary)] border border-[var(--kts-border-default)] rounded-[var(--kts-radius-base)] px-3 py-2 text-[var(--kts-text-primary)]"
-              style={{ fontSize: 'var(--kts-font-size-sm)' }}
-            />
-          </div>
         </div>
-      </Modal>
+      )}
+
+      {/* Edit title modal */}
+      {openEditTitle && (
+        <Card variant="amber" className="absolute inset-0 flex items-center justify-center z-50 p-4">
+          <CardSection title="Edit Ticket Title" className="max-w-sm w-full">
+            <Input
+              value={editTitleValue}
+              onChange={(e) => setEditTitleValue(e.currentTarget.value)}
+              placeholder="Ticket title…"
+              className="w-full"
+              autoFocus
+            />
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="ghost" size="sm" onClick={() => setOpenEditTitle(null)}>
+                Cancel
+              </Button>
+              <button variant="primary" size="sm" onClick={handleSaveTitle}>Save</button>
+            </div>
+          </CardSection>
+        </Card>
+      )}
+
+      {/* Delete confirm modal */}
+      {deleteConfirmId && !deleting && (
+        <Card variant="red" className="absolute inset-0 flex items-center justify-center z-50 p-4">
+          <CardSection title="Delete Ticket" className="max-w-sm w-full">
+            <p className="text-[var(--kts-text-secondary)] mb-4">
+              Are you sure you want to delete this ticket? This cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setDeleteConfirmId(null)}>
+                Cancel
+              </Button>
+              <Button variant="danger" size="sm" onClick={handleDeleteTicket}>
+                Delete
+              </Button>
+            </div>
+          </CardSection>
+        </Card>
+      )}
+
+      {/* New ticket modal */}
+      {openCreate && (
+        <Card variant="amber" className="absolute inset-0 flex items-center justify-center z-50 p-4">
+          <CardSection title="New Ticket" className="max-w-md w-full">
+            <p className="text-[var(--kts-text-secondary)] text-[var(--kts-font-size-sm)] mb-4">
+              Ticket creation form will be wired to backend when ready.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setOpenCreate(false)}>
+                Cancel
+              </Button>
+            </div>
+          </CardSection>
+        </Card>
+      )}
     </div>
   );
 }
 
-export default KTSMasterControlPage;
+export const KTSMasterControlPage = TicketQueuePage;
+export default TicketQueuePage;

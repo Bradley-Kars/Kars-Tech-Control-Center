@@ -17,6 +17,8 @@ import { AlertCenter } from './components/alerts/AlertCenter';
 import { ChatPage } from './pages/ChatPage';
 import { KTSMasterControlPage } from './pages/KTSMasterControlPage';
 import { KTSTelemetryDashboard } from './pages/KTSTelemetryDashboard';
+import { LoginPage } from './pages/LoginPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { useKiosk } from './hooks/useKiosk';
 import { metricCollectAll, pollAllAlertSources } from './lib/tauri-commands';
 import './styles/globals.css';
@@ -255,6 +257,7 @@ export default function App() {
     <AppProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<AppLayout />}>
             {/* Fleet Overview */}
             <Route index element={<Navigate to="/dashboard" replace />} />
@@ -272,12 +275,13 @@ export default function App() {
             <Route path="compliance" element={<CompliancePage />} />
             <Route path="alerts" element={<AlertCenter />} />
             <Route path="chat" element={<ChatPage />} />
-            <Route path="ticketing" element={<Navigate to="/kts-master-control" replace />} />
+            <Route path="ticketing" element={<KTSMasterControlPage />} />
             <Route path="kts-master-control" element={<KTSMasterControlPage />} />
             <Route path="telemetry" element={<KTSTelemetryDashboard />} />
 
             {/* Settings */}
-            <Route path="settings/*" element={<SettingsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="settings/*" element={<SettingsPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

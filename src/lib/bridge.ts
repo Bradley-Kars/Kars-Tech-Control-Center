@@ -16,7 +16,7 @@ export class BridgeError extends Error {
   }
 }
 
-const DEFAULT_BASE_URL = 'http://127.0.0.1:8799';
+const DEFAULT_BASE_URL = 'http://kars-tech-solutions.tailf6d3b4.ts.net:8799';
 const REQUEST_TIMEOUT_MS = 10_000;
 
 function getBaseUrl(): string {
@@ -107,14 +107,11 @@ export async function meshcentralGetFleetStats(): Promise<any> {
 }
 
 export async function meshcentralGetSystemStats(serverId: string): Promise<any> {
-  return bridgeRequest('GET', `/meshcentral/system/stats/${encodeURIComponent(serverId)}`);
+  return bridgeRequest('GET', `/meshcentral/servers/${encodeURIComponent(serverId)}/stats`);
 }
 
 export async function meshcentralGetProcesses(serverId: string, limit?: number): Promise<any> {
-  return bridgeRequest('GET', `/meshcentral/devices/${encodeURIComponent(serverId)}/processes`, {
-    serverId,
-    limit,
-  });
+  return bridgeRequest('GET', `/meshcentral/servers/${encodeURIComponent(serverId)}/processes${buildQs({ limit: limit ? String(limit) : undefined })}`);
 }
 
 export async function meshcentralListDevices(): Promise<any> {
@@ -129,11 +126,11 @@ export async function meshcentralExecuteBatch(
   deviceIds: string[],
   commands: { command: string; args?: string[] }[],
 ): Promise<any> {
-  return bridgeRequest('POST', '/meshcentral/devices/batch', { deviceIds, commands });
+  return bridgeRequest('POST', '/meshcentral/execute-batch', { device_ids: deviceIds, commands });
 }
 
 export async function meshcentralSyncFleet(): Promise<any> {
-  return bridgeRequest('POST', '/meshcentral/fleet/sync');
+  return bridgeRequest('POST', '/meshcentral/sync-fleet');
 }
 
 export async function meshcentralGetTerminalUrl(deviceId: string): Promise<any> {
@@ -145,7 +142,7 @@ export async function meshcentralGetFileManagerUrl(deviceId: string): Promise<an
 }
 
 export async function meshcentralGetEnrollmentInfo(deviceType: string): Promise<any> {
-  return bridgeRequest('GET', `/meshcentral/enrollment/${encodeURIComponent(deviceType)}`);
+  return bridgeRequest('GET', `/meshcentral/enrollment-info${buildQs({ device_type: deviceType })}`);
 }
 
 export async function meshcentralShellFleet(
@@ -157,11 +154,11 @@ export async function meshcentralShellFleet(
 }
 
 export async function meshcentralReboot(serverId: string): Promise<any> {
-  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/reboot`);
+  return bridgeRequest('POST', `/meshcentral/servers/${encodeURIComponent(serverId)}/reboot`);
 }
 
 export async function meshcentralShutdown(serverId: string): Promise<any> {
-  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/shutdown`);
+  return bridgeRequest('POST', `/meshcentral/servers/${encodeURIComponent(serverId)}/shutdown`);
 }
 
 export async function testConnection(config: unknown): Promise<any> {
@@ -253,11 +250,11 @@ export async function getSyslog(serverId: string, lines: number): Promise<any> {
 }
 
 export async function getUserScripts(serverId: string): Promise<any> {
-  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/scripts`);
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/user-scripts`);
 }
 
 export async function runUserScript(serverId: string, script: string): Promise<any> {
-  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/scripts/run`, { script });
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/user-scripts/${encodeURIComponent(script)}/run`);
 }
 
 export async function getPlugins(serverId: string): Promise<any> {
@@ -277,7 +274,7 @@ export async function getGpuInfo(serverId: string): Promise<any> {
 /* ------------------------------------------------------------------ */
 
 export async function alertList(filter?: unknown): Promise<any> {
-  return bridgeRequest('GET', '/alerts', filter);
+  return bridgeRequest('GET', `/alerts${buildQs(filter as Record<string, string | undefined>)}`);
 }
 
 export async function alertGet(id: number): Promise<any> {
@@ -322,103 +319,103 @@ export async function alertEvaluate(): Promise<any> {
 /* Nextcloud                                                          */
 /* ------------------------------------------------------------------ */
 
-export async function getNextcloudInfo(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/nextcloud/info');
+export async function getNextcloudInfo(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/nextcloud/info`);
 }
 
-export async function getNextcloudStatus(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/nextcloud/status');
+export async function getNextcloudStatus(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/nextcloud/status`);
 }
 
-export async function getNextcloudStorage(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/nextcloud/storage');
+export async function getNextcloudStorage(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/nextcloud/storage`);
 }
 
-export async function getNextcloudUsers(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/nextcloud/users');
+export async function getNextcloudUsers(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/nextcloud/users`);
 }
 
 export async function getNextcloudActivity(serverId: string, limit?: number): Promise<any> {
-  return bridgeRequest('GET', `/services/nextcloud/activity`, { serverId, limit });
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/nextcloud/activity${buildQs({ limit: limit ? String(limit) : undefined })}`);
 }
 
 /* ------------------------------------------------------------------ */
 /* Lidarr                                                             */
 /* ------------------------------------------------------------------ */
 
-export async function getLidarrStatus(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/status');
+export async function getLidarrStatus(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/status`);
 }
 
-export async function getLidarrHealth(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/health');
+export async function getLidarrHealth(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/health`);
 }
 
-export async function getLidarrArtists(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/artists');
+export async function getLidarrArtists(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/artists`);
 }
 
-export async function getLidarrAlbums(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/albums');
+export async function getLidarrAlbums(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/albums`);
 }
 
-export async function getLidarrWanted(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/wanted');
+export async function getLidarrWanted(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/wanted`);
 }
 
-export async function getLidarrQueue(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/queue');
+export async function getLidarrQueue(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/queue`);
 }
 
-export async function getLidarrDiskspace(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/lidarr/diskspace');
+export async function getLidarrDiskspace(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/lidarr/diskspace`);
 }
 
-export async function lidarrRefreshArtist(_serverId: string, artistId: number): Promise<any> {
-  return bridgeRequest('POST', `/services/lidarr/artists/${artistId}/refresh`);
+export async function lidarrRefreshArtist(serverId: string, artistId: number): Promise<any> {
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/lidarr/artists/${artistId}/refresh`);
 }
 
-export async function lidarrSearchMissing(_serverId: string, artistId: number): Promise<any> {
-  return bridgeRequest('POST', `/services/lidarr/artists/${artistId}/search-missing`);
+export async function lidarrSearchMissing(serverId: string, artistId: number): Promise<any> {
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/lidarr/artists/${artistId}/search-missing`);
 }
 
 /* ------------------------------------------------------------------ */
 /* Home Assistant                                                     */
 /* ------------------------------------------------------------------ */
 
-export async function getHomeAssistantStates(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/homeassistant/states');
+export async function getHomeAssistantStates(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/homeassistant/states`);
 }
 
-export async function getHomeAssistantConfig(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/homeassistant/config');
+export async function getHomeAssistantConfig(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/homeassistant/config`);
 }
 
-export async function getHomeAssistantAreas(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/homeassistant/areas');
+export async function getHomeAssistantAreas(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/homeassistant/areas`);
 }
 
-export async function getHomeAssistantDevices(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/homeassistant/devices');
+export async function getHomeAssistantDevices(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/homeassistant/devices`);
 }
 
-export async function getHomeAssistantEntities(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/homeassistant/entities');
+export async function getHomeAssistantEntities(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/homeassistant/entities`);
 }
 
-export async function homeAssistantToggle(_serverId: string, entityId: string): Promise<any> {
+export async function homeAssistantToggle(serverId: string, entityId: string): Promise<any> {
   return bridgeRequest(
     'POST',
-    `/services/homeassistant/entities/${encodeURIComponent(entityId)}/toggle`,
+    `/servers/${encodeURIComponent(serverId)}/homeassistant/entities/${encodeURIComponent(entityId)}/toggle`,
   );
 }
 
-export async function homeAssistantTurnOn(_serverId: string, entityId: string): Promise<any> {
-  return bridgeRequest('POST', `/services/homeassistant/entities/${encodeURIComponent(entityId)}/on`);
+export async function homeAssistantTurnOn(serverId: string, entityId: string): Promise<any> {
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/homeassistant/entities/${encodeURIComponent(entityId)}/on`);
 }
 
-export async function homeAssistantTurnOff(_serverId: string, entityId: string): Promise<any> {
-  return bridgeRequest('POST', `/services/homeassistant/entities/${encodeURIComponent(entityId)}/off`);
+export async function homeAssistantTurnOff(serverId: string, entityId: string): Promise<any> {
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/homeassistant/entities/${encodeURIComponent(entityId)}/off`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -426,27 +423,27 @@ export async function homeAssistantTurnOff(_serverId: string, entityId: string):
 /* ------------------------------------------------------------------ */
 
 export async function getMySpeedSummary(serverId: string, limit?: number): Promise<any> {
-  return bridgeRequest('GET', `/services/myspeed/summary`, { serverId, limit });
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/myspeed/summary${buildQs({ limit: limit ? String(limit) : undefined })}`);
 }
 
 export async function getMySpeedTests(serverId: string, limit: number): Promise<any> {
-  return bridgeRequest('GET', `/services/myspeed/tests`, { serverId, limit });
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/myspeed/tests?limit=${limit}`);
 }
 
-export async function getMySpeedServers(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/myspeed/servers');
+export async function getMySpeedServers(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/myspeed/servers`);
 }
 
 /* ------------------------------------------------------------------ */
 /* AdGuard Home                                                       */
 /* ------------------------------------------------------------------ */
 
-export async function getAdGuardStatus(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/adguard/status');
+export async function getAdGuardStatus(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/adguard/status`);
 }
 
-export async function getAdGuardStats(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/adguard/stats');
+export async function getAdGuardStats(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/adguard/stats`);
 }
 
 export async function getAdGuardQueryLog(
@@ -454,151 +451,151 @@ export async function getAdGuardQueryLog(
   limit: number,
   offset: number,
 ): Promise<any> {
-  return bridgeRequest('GET', `/services/adguard/query-log`, { serverId, limit, offset });
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/adguard/query-log?limit=${limit}&offset=${offset}`);
 }
 
-export async function getAdGuardClients(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/adguard/clients');
+export async function getAdGuardClients(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/adguard/clients`);
 }
 
-export async function getAdGuardFilters(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/adguard/filters');
+export async function getAdGuardFilters(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/adguard/filters`);
 }
 
-export async function getAdGuardDhcp(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/adguard/dhcp');
+export async function getAdGuardDhcp(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/servers/${encodeURIComponent(serverId)}/adguard/dhcp`);
 }
 
-export async function adguardEnable(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/services/adguard/enable');
+export async function adguardEnable(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/adguard/enable`);
 }
 
-export async function adguardDisable(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/services/adguard/disable');
+export async function adguardDisable(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/servers/${encodeURIComponent(serverId)}/adguard/disable`);
 }
 
 /* ------------------------------------------------------------------ */
 /* Phone                                                              */
 /* ------------------------------------------------------------------ */
 
-export async function getPhoneDeviceInfo(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/device-info');
+export async function getPhoneDeviceInfo(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/device-info`);
 }
 
-export async function getPhoneBattery(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/battery');
+export async function getPhoneBattery(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/battery`);
 }
 
-export async function getPhoneThermal(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/thermal');
+export async function getPhoneThermal(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/thermal`);
 }
 
-export async function getPhoneStorage(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/storage');
+export async function getPhoneStorage(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/storage`);
 }
 
-export async function getPhoneMemory(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/memory');
+export async function getPhoneMemory(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/memory`);
 }
 
-export async function getPhoneCpu(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/cpu');
+export async function getPhoneCpu(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/cpu`);
 }
 
-export async function getPhoneScreen(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/screen');
+export async function getPhoneScreen(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/screen`);
 }
 
-export async function getPhoneNetwork(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/network');
+export async function getPhoneNetwork(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/network`);
 }
 
-export async function getPhoneApps(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/apps');
+export async function getPhoneApps(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/apps`);
 }
 
-export async function getPhoneProcesses(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/processes');
+export async function getPhoneProcesses(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/processes`);
 }
 
-export async function getPhoneActivity(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/activity');
+export async function getPhoneActivity(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/activity`);
 }
 
-export async function phoneSetScreen(_serverId: string, on: boolean): Promise<any> {
-  return bridgeRequest('POST', '/phone/screen', { on });
+export async function phoneSetScreen(serverId: string, on: boolean): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/screen?on=${on}`);
 }
 
-export async function phoneSetBrightness(_serverId: string, value: number): Promise<any> {
-  return bridgeRequest('POST', '/phone/brightness', { value });
+export async function phoneSetBrightness(serverId: string, value: number): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/brightness?value=${value}`);
 }
 
-export async function phoneSetAutoBrightness(_serverId: string, enabled: boolean): Promise<any> {
-  return bridgeRequest('POST', '/phone/brightness/auto', { enabled });
+export async function phoneSetAutoBrightness(serverId: string, enabled: boolean): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/auto-brightness?enabled=${enabled}`);
 }
 
-export async function phoneVolumeUp(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/volume/up');
+export async function phoneVolumeUp(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/volume/up`);
 }
 
-export async function phoneVolumeDown(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/volume/down');
+export async function phoneVolumeDown(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/volume/down`);
 }
 
-export async function phoneReboot(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/reboot');
+export async function phoneReboot(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/reboot`);
 }
 
-export async function launchRustdesk(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/rustdesk/launch');
+export async function launchRustdesk(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/rustdesk/launch`);
 }
 
-export async function phoneScreenshot(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/screenshot');
+export async function phoneScreenshot(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/screenshot`);
 }
 
-export async function phoneScreenshotSave(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/screenshot/save');
+export async function phoneScreenshotSave(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/screenshot/save`);
 }
 
-export async function phoneForceStopApp(_serverId: string, packageName: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/apps/force-stop', { package: packageName });
+export async function phoneForceStopApp(serverId: string, packageName: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/apps/${encodeURIComponent(packageName)}/force-stop`);
 }
 
-export async function phoneGetSmsInbox(_serverId: string, limit?: number): Promise<any> {
-  return bridgeRequest('GET', '/phone/sms/inbox', { limit });
+export async function phoneGetSmsInbox(serverId: string, limit?: number): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/sms/inbox${buildQs({ limit: limit ? String(limit) : undefined })}`);
 }
 
 export async function phoneGetSmsByAddress(serverId: string, address: string): Promise<any> {
-  return bridgeRequest('GET', `/phone/sms/by-address`, { serverId, address });
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/sms/by-address?address=${encodeURIComponent(address)}`);
 }
 
-export async function phoneGetSmsConversations(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/sms/conversations');
+export async function phoneGetSmsConversations(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/sms/conversations`);
 }
 
-export async function phoneSendSms(_serverId: string, address: string, body: string): Promise<any> {
-  return bridgeRequest('POST', '/phone/sms/send', { address, body });
+export async function phoneSendSms(serverId: string, address: string, body: string): Promise<any> {
+  return bridgeRequest('POST', `/phone/${encodeURIComponent(serverId)}/sms/send?address=${encodeURIComponent(address)}&body=${encodeURIComponent(body)}`);
 }
 
-export async function phoneGetContacts(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/contacts');
+export async function phoneGetContacts(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/contacts`);
 }
 
-export async function phoneGetCallLog(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/phone/call-log');
+export async function phoneGetCallLog(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/phone/${encodeURIComponent(serverId)}/call-log`);
 }
 
 /* ------------------------------------------------------------------ */
 /* KDE Connect                                                        */
 /* ------------------------------------------------------------------ */
 
-export async function getKdeConnectBattery(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/kdeconnect/battery');
+export async function getKdeConnectBattery(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/kdeconnect/${encodeURIComponent(serverId)}/battery`);
 }
 
-export async function getKdeConnectNotifications(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/kdeconnect/notifications');
+export async function getKdeConnectNotifications(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/kdeconnect/${encodeURIComponent(serverId)}/notifications`);
 }
 
 export async function getKdeConnectNotification(_serverId: string, id: string): Promise<any> {
@@ -609,12 +606,12 @@ export async function getKdeConnectMpris(_serverId: string): Promise<any> {
   return bridgeRequest('GET', '/kdeconnect/mpris');
 }
 
-export async function kdeConnectMprisPlay(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/kdeconnect/mpris/play');
+export async function kdeConnectMprisPlay(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/kdeconnect/${encodeURIComponent(serverId)}/mpris/play`);
 }
 
-export async function kdeConnectMprisPause(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/kdeconnect/mpris/pause');
+export async function kdeConnectMprisPause(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/kdeconnect/${encodeURIComponent(serverId)}/mpris/pause`);
 }
 
 export async function kdeConnectMprisPlayPause(_serverId: string): Promise<any> {
@@ -641,12 +638,12 @@ export async function getKdeConnectTelephony(_serverId: string): Promise<any> {
   return bridgeRequest('GET', '/kdeconnect/telephony');
 }
 
-export async function kdeConnectRingDevice(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/kdeconnect/ring');
+export async function kdeConnectRingDevice(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/kdeconnect/${encodeURIComponent(serverId)}/ring`);
 }
 
-export async function kdeConnectSendPing(_serverId: string, message: string): Promise<any> {
-  return bridgeRequest('POST', '/kdeconnect/ping', { message });
+export async function kdeConnectSendPing(serverId: string, message: string): Promise<any> {
+  return bridgeRequest('POST', `/kdeconnect/${encodeURIComponent(serverId)}/ping?message=${encodeURIComponent(message)}`);
 }
 
 export async function kdeConnectSendSms(_serverId: string, number: string, message: string): Promise<any> {
@@ -708,44 +705,44 @@ export async function kdeConnectListDevices(_serverId: string): Promise<any> {
 /* Steam Deck / ROG Ally                                              */
 /* ------------------------------------------------------------------ */
 
-export async function steamdeckGetSystemStats(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/system/stats');
+export async function steamdeckGetSystemStats(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/stats`);
 }
 
-export async function steamdeckGetBattery(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/battery');
+export async function steamdeckGetBattery(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/battery`);
 }
 
-export async function steamdeckGetThermal(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/thermal');
+export async function steamdeckGetThermal(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/thermal`);
 }
 
-export async function steamdeckGetDisk(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/disk');
+export async function steamdeckGetDisk(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/disk`);
 }
 
-export async function steamdeckGetNetwork(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/network');
+export async function steamdeckGetNetwork(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/network`);
 }
 
-export async function steamdeckGetGpu(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/gpu');
+export async function steamdeckGetGpu(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/gpu`);
 }
 
-export async function steamdeckLaunchRustdesk(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/steamdeck/rustdesk/launch');
+export async function steamdeckLaunchRustdesk(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/steamdeck/${encodeURIComponent(serverId)}/rustdesk/launch`);
 }
 
-export async function steamdeckGetDeskflowStatus(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/steamdeck/deskflow/status');
+export async function steamdeckGetDeskflowStatus(serverId: string): Promise<any> {
+  return bridgeRequest('GET', `/steamdeck/${encodeURIComponent(serverId)}/deskflow`);
 }
 
-export async function allyProvision(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/ally/provision');
+export async function allyProvision(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/steamdeck/${encodeURIComponent(serverId)}/provision`);
 }
 
-export async function allyLaunchAgent(_serverId: string): Promise<any> {
-  return bridgeRequest('POST', '/ally/agent');
+export async function allyLaunchAgent(serverId: string): Promise<any> {
+  return bridgeRequest('POST', `/steamdeck/${encodeURIComponent(serverId)}/agent/launch`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -757,7 +754,10 @@ export async function meshcentralShellExec(
   command: string,
   timeoutSecs?: number,
 ): Promise<any> {
-  return bridgeRequest('POST', '/meshcentral/shell/exec', { serverId, command, timeoutSecs });
+  return bridgeRequest(
+    'POST',
+    `/meshcentral/servers/${encodeURIComponent(serverId)}/shell/exec?command=${encodeURIComponent(command)}&timeout_secs=${timeoutSecs ?? 30}`,
+  );
 }
 
 export async function meshcentralShellBatch(
@@ -765,11 +765,15 @@ export async function meshcentralShellBatch(
   commands: string[],
   timeoutSecs?: number,
 ): Promise<any> {
-  return bridgeRequest('POST', '/meshcentral/shell/batch', { serverId, commands, timeoutSecs });
+  const qs = commands.length ? `?commands=${commands.map(encodeURIComponent).join('&commands=')}` : '';
+  return bridgeRequest(
+    'POST',
+    `/meshcentral/servers/${encodeURIComponent(serverId)}/shell/batch${qs}${qs ? '&' : '?'}timeout_secs=${timeoutSecs ?? 30}`,
+  );
 }
 
 export async function meshcentralReadFile(serverId: string, path: string): Promise<any> {
-  return bridgeRequest('GET', '/meshcentral/read-file', { serverId, path });
+  return bridgeRequest('GET', `/meshcentral/servers/${encodeURIComponent(serverId)}/files/read?path=${encodeURIComponent(path)}`);
 }
 
 export async function meshcentralWriteFile(
@@ -778,15 +782,18 @@ export async function meshcentralWriteFile(
   content: string,
   mode?: number,
 ): Promise<any> {
-  return bridgeRequest('POST', '/meshcentral/write-file', { serverId, path, content, mode });
+  return bridgeRequest(
+    'POST',
+    `/meshcentral/servers/${encodeURIComponent(serverId)}/files/write?path=${encodeURIComponent(path)}&content=${encodeURIComponent(content)}&mode=${mode ?? ''}`,
+  );
 }
 
 export async function meshcentralListDir(serverId: string, path: string): Promise<any> {
-  return bridgeRequest('GET', '/meshcentral/list-dir', { serverId, path });
+  return bridgeRequest('GET', `/meshcentral/servers/${encodeURIComponent(serverId)}/files/list?path=${encodeURIComponent(path)}`);
 }
 
 export async function meshcentralDockerContainers(serverId: string): Promise<any> {
-  return bridgeRequest('GET', `/meshcentral/devices/${encodeURIComponent(serverId)}/docker/containers`);
+  return bridgeRequest('GET', `/meshcentral/servers/${encodeURIComponent(serverId)}/docker/containers`);
 }
 
 export async function meshcentralDockerStart(
@@ -795,9 +802,7 @@ export async function meshcentralDockerStart(
 ): Promise<any> {
   return bridgeRequest(
     'POST',
-    `/meshcentral/devices/${encodeURIComponent(serverId)}/docker/containers/${encodeURIComponent(
-      container,
-    )}/start`,
+    `/meshcentral/servers/${encodeURIComponent(serverId)}/docker/containers/${encodeURIComponent(container)}/start`,
   );
 }
 
@@ -807,9 +812,7 @@ export async function meshcentralDockerStop(
 ): Promise<any> {
   return bridgeRequest(
     'POST',
-    `/meshcentral/devices/${encodeURIComponent(serverId)}/docker/containers/${encodeURIComponent(
-      container,
-    )}/stop`,
+    `/meshcentral/servers/${encodeURIComponent(serverId)}/docker/containers/${encodeURIComponent(container)}/stop`,
   );
 }
 
@@ -819,9 +822,7 @@ export async function meshcentralDockerRestart(
 ): Promise<any> {
   return bridgeRequest(
     'POST',
-    `/meshcentral/devices/${encodeURIComponent(serverId)}/docker/containers/${encodeURIComponent(
-      container,
-    )}/restart`,
+    `/meshcentral/servers/${encodeURIComponent(serverId)}/docker/containers/${encodeURIComponent(container)}/restart`,
   );
 }
 
@@ -834,7 +835,7 @@ export async function metricRecord(
   metric: string,
   value: number,
 ): Promise<any> {
-  return bridgeRequest('POST', '/metrics/record', { deviceId, metric, value });
+  return bridgeRequest('POST', '/metrics', { device_id: deviceId, metric, value });
 }
 
 export async function metricQuery(
@@ -844,7 +845,10 @@ export async function metricQuery(
   to?: string,
   limit?: number,
 ): Promise<any> {
-  return bridgeRequest('POST', '/metrics/query', { deviceId, metric, from, to, limit });
+  return bridgeRequest(
+    'GET',
+    `/metrics/query?device_id=${encodeURIComponent(deviceId)}&metric=${encodeURIComponent(metric)}&from=${encodeURIComponent(from)}${to ? `&to=${encodeURIComponent(to)}` : ''}${limit ? `&limit=${limit}` : ''}`,
+  );
 }
 
 export async function metricQueryMulti(
@@ -867,23 +871,26 @@ export async function promQueryRange(
   end: string,
   step: string,
 ): Promise<any> {
-  return bridgeRequest('POST', '/prometheus/query-range', { baseUrl, query, start, end, step });
+  return bridgeRequest(
+    'GET',
+    `/prometheus/query-range?base_url=${encodeURIComponent(baseUrl)}&query=${encodeURIComponent(query)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&step=${encodeURIComponent(step)}`,
+  );
 }
 
 export async function prometheusHealth(baseUrl: string): Promise<any> {
-  return bridgeRequest('GET', '/prometheus/health', { baseUrl });
+  return bridgeRequest('GET', `/prometheus/health?base_url=${encodeURIComponent(baseUrl)}`);
 }
 
 export async function pollPrometheusAlerts(baseUrl: string): Promise<any> {
-  return bridgeRequest('POST', '/alerts/poll-prometheus', { baseUrl });
+  return bridgeRequest('POST', `/alerts/poll/prometheus?base_url=${encodeURIComponent(baseUrl)}`);
 }
 
 export async function pollMeshcentralStatusChanges(): Promise<any> {
-  return bridgeRequest('POST', '/alerts/poll-meshcentral');
+  return bridgeRequest('POST', '/alerts/poll/meshcentral');
 }
 
 export async function pollAllAlertSources(prometheusBaseUrl: string): Promise<any> {
-  return bridgeRequest('POST', '/alerts/poll-all', { prometheusBaseUrl });
+  return bridgeRequest('POST', `/alerts/poll/all?prometheus_base_url=${encodeURIComponent(prometheusBaseUrl)}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -907,7 +914,7 @@ export async function terminalOpen(
 }
 
 export async function terminalWrite(sessionId: string, data: string): Promise<any> {
-  return bridgeRequest('POST', '/terminal/write', { sessionId, data });
+  return bridgeRequest('POST', `/terminal/${encodeURIComponent(sessionId)}/write`, { sessionId, data });
 }
 
 export async function terminalResize(
@@ -915,11 +922,11 @@ export async function terminalResize(
   cols: number,
   rows: number,
 ): Promise<any> {
-  return bridgeRequest('POST', '/terminal/resize', { sessionId, cols, rows });
+  return bridgeRequest('POST', `/terminal/${encodeURIComponent(sessionId)}/resize?cols=${cols}&rows=${rows}`);
 }
 
 export async function terminalClose(sessionId: string): Promise<any> {
-  return bridgeRequest('POST', '/terminal/close', { sessionId });
+  return bridgeRequest('DELETE', `/terminal/${encodeURIComponent(sessionId)}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -939,7 +946,7 @@ export async function opencodeStatus(): Promise<any> {
 }
 
 export async function opencodeNewSession(title?: string): Promise<any> {
-  return bridgeRequest('POST', '/opencode/session', { title });
+  return bridgeRequest('POST', `/opencode/sessions${buildQs({ title })}`);
 }
 
 export async function opencodeSendMessage(
@@ -947,15 +954,19 @@ export async function opencodeSendMessage(
   message: string,
   agent?: string,
 ): Promise<any> {
-  return bridgeRequest('POST', '/opencode/session/message', { sessionId, message, agent });
+  return bridgeRequest('POST', `/opencode/sessions/${encodeURIComponent(sessionId)}/message`, {
+    sessionId,
+    message,
+    agent,
+  });
 }
 
 export async function opencodeGetHistory(sessionId: string): Promise<any> {
-  return bridgeRequest('GET', `/opencode/session/${encodeURIComponent(sessionId)}/history`);
+  return bridgeRequest('GET', `/opencode/sessions/${encodeURIComponent(sessionId)}/history`);
 }
 
 export async function opencodeAbort(sessionId: string): Promise<any> {
-  return bridgeRequest('POST', '/opencode/session/abort', { sessionId });
+  return bridgeRequest('POST', `/opencode/sessions/${encodeURIComponent(sessionId)}/abort`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1110,7 +1121,7 @@ export async function authMe(): Promise<any> {
 /* ------------------------------------------------------------------ */
 
 export async function getRestServiceHealth(_serverId: string): Promise<any> {
-  return bridgeRequest('GET', '/services/rest/health');
+  return bridgeRequest('GET', '/services/health');
 }
 
 export async function getPlexIdentity(_serverId: string): Promise<any> {

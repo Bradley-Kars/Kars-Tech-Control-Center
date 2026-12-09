@@ -124,11 +124,11 @@ export function FleetCommandPage() {
             Fleet Command
           </h1>
           <p className="text-[var(--kts-text-secondary)] text-[var(--kts-font-size-sm)] mt-1">
-            Run one command across every device in parallel — SSH / ADB transport, per-device results.
+            Run one command across every device in parallel — MeshCentral transport, per-device results.
           </p>
         </div>
-        <Badge variant="brand" size="sm">
-          SSH transport
+        <Badge variant="subtle" size="sm">
+          MeshCentral
         </Badge>
       </div>
 
@@ -148,7 +148,12 @@ export function FleetCommandPage() {
           }
         >
           <div className="flex flex-wrap gap-2">
-            {shellServers.map((s) => {
+            {shellServers.length === 0 ? (
+              <span className="flex items-center gap-2 px-3 py-2 text-[var(--kts-font-size-sm)] text-[var(--kts-text-tertiary)]">
+                <span>⚠</span>
+                <span>No shell-capable devices available</span>
+              </span>
+            ) : shellServers.map((s) => {
               const selected = targets.includes(s.id);
               return (
                 <button
@@ -165,7 +170,7 @@ export function FleetCommandPage() {
                 >
                   <span>{DEVICE_ICON[s.device_type] ?? '🖥'}</span>
                   <span>{s.name}</span>
-                  {s.meshcentral_status === 'enrolled' && <span title="MeshCentral enrolled">🟢</span>}
+                  {s.meshcentral_status === 'enrolled' && <span title="Connected via fleet agent">🟢</span>}
                 </button>
               );
             })}
@@ -185,7 +190,7 @@ export function FleetCommandPage() {
                 >
                   <span>📱</span>
                   <span>{s.name}</span>
-                  <Badge variant="subtle" size="xs">ADB-only</Badge>
+                  <Badge variant="subtle" size="xs">Phone (ADB only)</Badge>
                 </span>
               ))}
           </div>

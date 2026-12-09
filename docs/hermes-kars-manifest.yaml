@@ -1,0 +1,96 @@
+waiver_scope_language: 'The "no host-level fallback" constraint is waived for this
+  bounded exception only. The waiver covers the existing local Hermes sandbox at /home/bradley-kars/.hermes/
+  and the approved items already installed there. It does NOT authorize: any new host-level
+  hermes plugins install beyond what is already present, any new shell-installer execution,
+  any deployment to a second sandbox or host, any plugin not on the approved list.'
+approved_items:
+- item: superpowers
+  id: user
+  version: 7.0.2
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled (provisional)
+- item: skill-router
+  id: catalog:community
+  version: 0.7.0
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled (provisional)
+- item: hermes-simplify-swarm
+  id: user
+  version: '1.0'
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled (provisional)
+- item: plan
+  id: builtin
+  version: builtin
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled
+- item: test-driven-development
+  id: builtin
+  version: builtin
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled
+- item: systematic-debugging
+  id: builtin
+  version: builtin
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled
+- item: simplify-code
+  id: builtin
+  version: builtin
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled
+- item: requesting-code-review
+  id: builtin
+  version: builtin
+  crd_path: docs/hermes-kars-manifest.yaml
+  status: enabled
+blocked_plugins:
+- plugin: Cranot/super-hermes
+  reason: prompt_injection_ignore, remove_filters
+  verdict: DANGEROUS
+- plugin: Sahil-SS9/hermaguard
+  reason: privilege_escalation, exfiltration, injection patterns
+  verdict: CAUTION
+- plugin: dsh-plugin-development
+  reason: 160 high-risk patterns
+  verdict: CAUTION
+excluded_by_policy:
+- hermes-ios:ios-development
+oh_my_hermes_inventory: 'Installed via shell installer (install.sh) before exception
+  grant: 36 skills, 6 workflows, 7 agents, 13 scripts. Content attested-but-unsandboxed
+  under exception.'
+security_scan_verdicts:
+  hermes-simplify-swarm: installed with --force override (non-standard plugin.yaml)
+  skill-router: no security scan blocking noted
+  superpowers: "CAUTION (173 findings \u2014 destructive, persistence, exfiltration,\
+    \ supply_chain patterns)"
+expiry_date: '2026-12-15'
+review_triggers: security incident, plugin install request not on approved list, egress/token-budget
+  change, Kars-native path availability
+verification_results:
+  stack_discoverable: "\u2705 verified"
+  skill_routing: "\u2705 verified"
+  no_ios_skill: "\u2705 verified"
+  egress_brokering: "\U0001F7E1 unverified (port 8799 listening localhost only; HERMES_AUDIT_STREAM_URL\
+    \ not configured \u2192 audit mirroring degraded)"
+  blocked_plugins_absent: "\u2705 verified"
+  ios_absent: "\u2705 verified"
+rollback_procedure: 'Pod-scoped plugins: hermes plugins disable <plugin-id>; Bundled
+  skills: hermes skills reset <skill-name>'
+manifest_path: docs/hermes-kars-manifest.yaml
+report_path: to be written after verification
+generated: '2026-11-15'
+condition1_status: buffered-with-owner
+condition1_owner: Kars platform team
+condition1_buffer_path: ~/.hermes/kars/audit-buffer/
+condition1_retention_policy: keep for 7 days
+condition1_deadline_date: '2026-11-22'
+condition1_unverified_reason: HERMES_AUDIT_STREAM_URL not configured; no credentials
+  to provision; content buffered locally
+condition2_status: unverified-with-owner
+condition2_owner: Kars platform team
+condition2_unverified_reason: Port 8799 listening localhost only does not verify egress
+  brokering; no traffic path captured; no router access logs available; kars config
+  generate unavailable
+condition2_deadline_date: '2026-11-22'
+condition2_verification_source: listening port observation only; no traffic path captured

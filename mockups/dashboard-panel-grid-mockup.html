@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KTS Master Control — Dashboard Panel Grid Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0A1628;
+    --panel: #101E33;
+    --panel-2: #152A47;
+    --line: rgba(139,157,179,0.16);
+    --muted: #8B9DB3;
+    --off: #EDF2F7;
+    --teal: #2DD4BF;
+    --teal-dim: #1B8F82;
+    --amber: #F5A623;
+    --amber-dim: #C9860F;
+    --red: #EF4444;
+    --green: #22C55E;
+    --blue: #3B82F6;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --radius-pill: 999px;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px;
+    --font-heading: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root {
+    height: 100%; background: var(--ink); color: var(--off);
+    font-family: var(--font-body); font-size: 14px; line-height: 1.6;
+    overflow: hidden;
+  }
+  h1,h2,h3,.kicker { font-family: var(--font-heading); letter-spacing: -0.02em; font-weight: 600; }
+  .kicker { font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: var(--teal); }
+  a { color: var(--teal); text-decoration: none; }
+
+  #root { display: flex; flex-direction: column; }
+
+  /* ================= Top bar ================= */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(10,22,40,0.86); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  header nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; max-width: 1440px; margin: 0 auto; width: 100%;
+  }
+  .app-title {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--font-heading); font-size: 19px; font-weight: 700; color: var(--off);
+  }
+  .app-title .dot { width: 8px; height: 8px; background: var(--teal); border-radius: 50%; display: inline-block; }
+  .user { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+
+  /* ================= Controls strip ================= */
+  .controls {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-3) 24px; border-bottom: 1px solid var(--line);
+    background: rgba(10,22,40,0.6); backdrop-filter: blur(6px);
+    width: 100%; max-width: 1440px; margin: 0 auto; flex-wrap: wrap;
+  }
+  .control-group { display: flex; align-items: center; gap: var(--space-2); }
+  .control-group label {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em;
+  }
+  select {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--off);
+    font-family: var(--font-body); font-size: 13px; border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-3); outline: none; min-height: 32px; min-width: 150px;
+  }
+  select option { background: var(--panel-2); color: var(--off); }
+  select:focus { border-color: var(--teal); }
+
+  .auto-refresh { display: flex; align-items: center; gap: var(--space-2); }
+  .toggle {
+    position: relative; width: 40px; height: 20px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: var(--radius-pill); cursor: pointer;
+  }
+  .toggle.on { border-color: var(--teal); background: var(--teal); }
+  .toggle-knob {
+    position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    background: var(--off); border-radius: 50%; transition: transform .2s;
+  }
+  .toggle.on .toggle-knob { transform: translateX(20px); }
+  .auto-refresh span {
+    font-family: var(--font-body); font-size: 13px; color: var(--off);
+  }
+  .auto-refresh span em { font-style: normal; color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 2px 8px; border-radius: var(--radius-pill);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .badge.on { background: rgba(45,212,191,0.15); color: var(--teal); border-color: var(--teal); }
+
+  button.refresh {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 0 22px; height: 44px; border-radius: var(--radius);
+    border: none; background: var(--amber); color: #241300;
+    font-size: 14.5px; font-weight: 600; letter-spacing: 0.005em;
+    cursor: pointer; white-space: nowrap; font-family: var(--font-body);
+    transition: transform .15s, box-shadow .15s, background .15s;
+  }
+  button.refresh:hover { background: #ffb638; transform: translateY(-1px); box-shadow: 0 8px 20px -6px rgba(245,166,35,0.5); }
+  button.refresh .icon { font-family: var(--font-mono); font-size: 13px; }
+
+  /* ================= Page ================= */
+  .page { flex: 1; overflow-y: auto; padding: var(--space-6) 24px; max-width: 1440px; margin: 0 auto; width: 100%; }
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
+  .page-ident .kicker { margin-bottom: 2px; }
+  .page-title { font-family: var(--font-heading); font-size: 28px; font-weight: 700; color: var(--off); letter-spacing: -0.02em; }
+  .page-sub { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .grid { display: grid; gap: var(--space-4); }
+  .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid.cols-1 { grid-template-columns: 1fr; }
+  @media (max-width: 1024px) {
+    .grid.cols-4, .grid.cols-3, .grid.cols-2 { grid-template-columns: 1fr !important; }
+  }
+
+  /* ================= Panels ================= */
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column; min-height: 260px;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line);
+    background: var(--panel); flex-shrink: 0;
+  }
+  .panel-head-left { display: flex; align-items: center; gap: var(--space-3); }
+  .panel-title { font-family: var(--font-heading); font-size: 15px; font-weight: 600; color: var(--off); }
+  .panel-sub { color: var(--muted); font-size: 11px; font-family: var(--font-mono); margin-top: 2px; }
+  .panel-body { flex: 1; padding: var(--space-4); overflow: auto; display: flex; flex-direction: column; }
+
+  /* ---- Stat ---- */
+  .stat {
+    display: flex; flex-direction: column; gap: var(--space-2);
+    padding: var(--space-4); border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--panel);
+  }
+  .stat-head { display: flex; align-items: center; justify-content: space-between; }
+  .stat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .stat-value { font-family: var(--font-heading); font-size: 30px; font-weight: 700; color: var(--off); line-height: 1.1; }
+  .stat-label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+  .stat-delta { font-family: var(--font-mono); font-size: 11px; font-weight: 500; margin-top: 2px; }
+  .stat-delta.ok { color: var(--teal); }
+  .stat-delta.warn { color: var(--amber); }
+  .stat-delta.bad { color: var(--red); }
+
+  /* ---- Gauge (round) ---- */
+  .gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+  .gauge-ring { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
+  .gauge-ring svg { width: 72px; height: 72px; transform: rotate(-90deg); transform-origin: center; }
+  circle.track { fill: none; stroke: rgba(139,157,179,0.12); stroke-width: 5; }
+  circle.progress {
+    fill: none; stroke-width: 5; stroke-linecap: round;
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.25, 1.5, 0.5, 1);
+    filter: drop-shadow(0 0 4px rgba(45,212,191,0.6));
+  }
+  circle.progress.amber { filter: drop-shadow(0 0 4px rgba(245,166,35,0.6)); }
+  circle.progress.red { filter: drop-shadow(0 0 4px rgba(239,68,68,0.6)); }
+  .gauge-value {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-weight: 700; font-size: 17px; color: var(--off);
+  }
+  .gauge-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+  .gauge-sub { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ---- Time series (SVG) ---- */
+  .chart-wrap { position: relative; width: 100%; height: 190px; }
+  .chart-svg { width: 100%; height: 100%; display: block; }
+  .chart-label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-top: var(--space-2); text-align: right; }
+
+  /* ---- Bar (horizontal) ---- */
+  .bar-list { display: flex; flex-direction: column; gap: var(--space-3); }
+  .bar-row { display: flex; align-items: center; gap: var(--space-3); }
+  .bar-label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); width: 92px; flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.08em; }
+  .bar-track { flex: 1; height: 8px; background: rgba(139,157,179,0.12); border-radius: 4px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; background: var(--teal); border-radius: 4px; width: 0%; transition: width 1s ease; }
+  .bar-fill.amber { background: var(--amber); }
+  .bar-value { font-family: var(--font-mono); font-size: 11px; color: var(--off); font-weight: 600; margin-left: var(--space-2); min-width: 36px; text-align: right; }
+
+  /* ---- Table ---- */
+  .table-wrap { width: 100%; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--font-body); font-size: 12px; }
+  th {
+    text-align: left; padding: var(--space-2) var(--space-3);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em;
+    border-bottom: 1px solid var(--line); background: rgba(10,22,40,0.4);
+  }
+  td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); color: var(--off); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  .mono { font-family: var(--font-mono); font-size: 11px; }
+  .cell-dim { color: var(--muted); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 1px 8px; border-radius: var(--radius-pill);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  }
+  .pill-ok { background: rgba(45,212,191,0.15); color: var(--teal); }
+  .pill-warn { background: rgba(245,166,35,0.15); color: var(--off); }
+  .pill-bad { background: rgba(239,68,68,0.15); color: var(--off); }
+
+  /* ---- Alert list ---- */
+  .alert-list { display: flex; flex-direction: column; gap: var(--space-3); }
+  .alert-item {
+    display: flex; align-items: flex-start; gap: var(--space-2);
+    padding: var(--space-3); border-radius: var(--radius-sm);
+    border: 1px solid var(--line); background: var(--panel-2);
+  }
+  .alert-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+  .alert-dot.bad { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.5); }
+  .alert-dot.warn { background: var(--amber); box-shadow: 0 0 8px rgba(245,166,35,0.5); }
+  .alert-body { flex: 1; min-width: 0; }
+  .alert-title { font-family: var(--font-body); font-size: 13px; font-weight: 600; color: var(--off); }
+  .alert-meta { display: flex; gap: var(--space-2); font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ---- Device grid ---- */
+  .device-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+  .device-card {
+    display: flex; gap: var(--space-3); padding: var(--space-3);
+    border-radius: var(--radius-sm); border: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+  .device-avatar { width: 32px; height: 32px; border-radius: var(--radius-pill); background: linear-gradient(135deg, var(--teal), var(--teal-dim)); display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: #082421; flex-shrink: 0; }
+  .device-info { flex: 1; min-width: 0; }
+  .device-name { font-family: var(--font-heading); font-size: 14px; font-weight: 600; color: var(--off); }
+  .device-meta { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .device-vitals { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+  .vital { font-family: var(--font-mono); font-size: 11px; color: var(--off); }
+  .vital.warn { color: var(--amber); }
+  .device-status { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-mono); font-size: 10px; font-weight: 500; margin-left: auto; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .status-dot.on { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.5); }
+  .status-dot.off { background: var(--muted); }
+
+  /* ---- Text panel ---- */
+  .text-panel { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+  .text-panel .kicker-amber { color: var(--amber); }
+  .text-panel h3 { font-size: 17px; color: var(--off); margin-bottom: var(--space-1); }
+  .text-panel p { color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .text-panel ul { list-style: disc; margin-left: var(--space-4); color: var(--muted); font-size: 12.5px; line-height: 1.8; }
+  .text-panel ul li { margin-bottom: var(--space-1); }
+  .text-panel .divider { height: 1px; background: var(--line); }
+</style>
+</head>
+<body>
+<div id="root">
+  <header>
+    <nav>
+      <div class="app-title"><span class="dot"></span>KTS Master Control</div>
+      <div class="user">Bradley · B</div>
+    </nav>
+  </header>
+
+  <div class="controls">
+    <div class="control-group">
+      <label>Time range</label>
+      <select>
+        <option>Last 24 hours</option>
+        <option>Last 7 days</option>
+        <option>Last 30 days</option>
+        <option>Last 90 days</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label>Device</label>
+      <select>
+        <option>All devices</option>
+        <option>This Machine</option>
+        <option>Unraid Server</option>
+        <option>Galaxy Fold 8</option>
+        <option>ROG Ally</option>
+        <option>Senpai Laptop</option>
+      </select>
+    </div>
+    <div class="auto-refresh">
+      <div class="toggle on"><div class="toggle-knob"></div></div>
+      <span>Auto-refresh <em>30s</em></span>
+    </div>
+    <span class="badge on"><span style="width:6px;height:6px;border-radius:50%;background:var(--teal);display:inline-block;"></span>Live</span>
+    <button class="refresh"><span class="icon">↻</span>Refresh Now</button>
+  </div>
+
+  <div class="page">
+    <div class="page-head">
+      <div class="page-ident">
+        <div class="kicker">Dashboard</div>
+        <div class="page-title">Fleet Overview</div>
+        <div class="page-sub">Real-time panel grid &mdash; 5 devices &bull; 2 critical &bull; 12 warnings</div>
+      </div>
+    </div>
+
+    <!-- Stat row -->
+    <div class="grid cols-4">
+      <div class="stat">
+        <div class="stat-head">
+          <span class="stat-dot" style="background: var(--teal)"></span>
+          <span class="badge on"><span style="width:6px;height:6px;border-radius:50%;background:var(--teal);display:inline-block;"></span>Online</span>
+        </div>
+        <div class="stat-value">4/5</div>
+        <div class="stat-label">Devices Online</div>
+        <div class="stat-delta ok">1 offline &mdash; ROG Ally</div>
+      </div>
+      <div class="stat">
+        <div class="stat-head">
+          <span class="stat-dot" style="background: var(--red)"></span>
+          <span class="badge" style="background:rgba(239,68,68,0.15);color:var(--red);border-color:var(--red)">Critical</span>
+        </div>
+        <div class="stat-value">2</div>
+        <div class="stat-label">Critical Alerts</div>
+        <div class="stat-delta warn">Unraid CPU 96%</div>
+      </div>
+      <div class="stat">
+        <div class="stat-head">
+          <span class="stat-dot" style="background: var(--amber)"></span>
+          <span class="badge" style="background:rgba(245,166,35,0.15);color:var(--off);border-color:var(--amber)">Warnings</span>
+        </div>
+        <div class="stat-value">12</div>
+        <div class="stat-label">Warnings</div>
+        <div class="stat-delta ok">&minus;3 since yesterday</div>
+      </div>
+      <div class="stat">
+        <div class="stat-head">
+          <span class="stat-dot" style="background: var(--teal)"></span>
+          <span class="badge">Peak Temp</span>
+        </div>
+        <div class="stat-value">73°C</div>
+        <div class="stat-label">Unraid CPU Temp</div>
+        <div class="stat-delta warn">+4°C vs baseline</div>
+      </div>
+    </div>
+
+    <!-- Gauges + Time series + Bar -->
+    <div class="grid cols-3">
+      <!-- Gauge panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div>
+              <div class="panel-title">Unraid Server &mdash; Vitals</div>
+              <div class="panel-sub">Round gauges &bull; live telemetry</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="gauges">
+            <div class="gauge-wrap">
+              <div class="gauge-ring">
+                <svg viewBox="0 0 72 72"><circle class="track" cx="36" cy="36" r="30"/><circle class="progress amber" cx="36" cy="36" r="30" stroke="var(--amber)" stroke-dasharray="188.5" stroke-dashoffset="50.9"/></svg>
+                <div class="gauge-value">73%</div>
+              </div>
+              <div class="gauge-label">CPU</div>
+              <div class="gauge-sub">Load 2.31</div>
+            </div>
+            <div class="gauge-wrap">
+              <div class="gauge-ring">
+                <svg viewBox="0 0 72 72"><circle class="track" cx="36" cy="36" r="30"/><circle class="progress" cx="36" cy="36" r="30" stroke="var(--teal)" stroke-dasharray="188.5" stroke-dashoffset="79.2"/></svg>
+                <div class="gauge-value">58%</div>
+              </div>
+              <div class="gauge-label">Memory</div>
+              <div class="gauge-sub">14.2 / 24 GB</div>
+            </div>
+            <div class="gauge-wrap">
+              <div class="gauge-ring">
+                <svg viewBox="0 0 72 72"><circle class="track" cx="36" cy="36" r="30"/><circle class="progress" cx="36" cy="36" r="30" stroke="var(--teal)" stroke-dasharray="188.5" stroke-dashoffset="127.9"/></svg>
+                <div class="gauge-value">66°C</div>
+              </div>
+              <div class="gauge-label">Temp</div>
+              <div class="gauge-sub">fan 1450 rpm</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time series panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div>
+              <div class="panel-title">CPU Load &mdash; This Machine</div>
+              <div class="panel-sub">Time series &bull; last 24h</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap">
+            <svg class="chart-svg" viewBox="0 0 600 190" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stop-color="var(--teal)" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="var(--teal)" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+              <polyline fill="none" stroke="rgba(139,157,179,0.10)" stroke-width="1" points="20,150 80,150 140,150 200,150 260,150 320,150 380,150 440,150 500,150 560,150 600,150"/>
+              <polyline fill="url(#areaGrad)" stroke="var(--teal)" stroke-width="2" points="20,130 80,100 140,145 200,70 260,110 320,85 380,60 440,100 500,75 560,90 600,105"/>
+              <circle cx="600" cy="105" r="3" fill="var(--teal)"/>
+            </svg>
+          </div>
+          <div class="chart-label">Current: 34% &bull; Peak: 84% at 14:02 &bull; Average: 31%</div>
+        </div>
+      </div>
+
+      <!-- Bar panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div>
+              <div class="panel-title">Service Uptime &mdash; 30 days</div>
+              <div class="panel-sub">Horizontal bar chart</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Docker</span>
+              <div class="bar-track"><div class="bar-fill" style="width:99%"></div></div>
+              <span class="bar-value">99.4%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Nextcloud</span>
+              <div class="bar-track"><div class="bar-fill" style="width:97%"></div></div>
+              <span class="bar-value">97.2%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">AdGuard Home</span>
+              <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+              <span class="bar-value">100%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Home Assistant</span>
+              <div class="bar-track"><div class="bar-fill" style="width:94%"></div></div>
+              <span class="bar-value">94.1%</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">MySpeed</span>
+              <div class="bar-track"><div class="bar-fill amber" style="width:88%"></div></div>
+              <span class="bar-value">88.6%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Device grid + Alert list + Text panel -->
+    <div class="grid cols-3">
+      <!-- Device grid panel -->
+      <div class="panel" style="min-height:340px">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div>
+              <div class="panel-title">Fleet Devices</div>
+              <div class="panel-sub">Device grid &bull; click for details</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="device-grid">
+            <div class="device-card">
+              <div class="device-avatar">TM</div>
+              <div class="device-info">
+                <div class="device-name">This Machine</div>
+                <div class="device-meta">localhost &bull; Omarchy host</div>
+                <div class="device-vitals"><span class="vital">CPU 34%</span><span class="vital">Mem 62%</span><span class="vital">Up 12d 4h</span></div>
+              </div>
+              <div class="device-status"><span class="status-dot on"></span>Online</div>
+            </div>
+            <div class="device-card">
+              <div class="device-avatar">UR</div>
+              <div class="device-info">
+                <div class="device-name">Unraid Server</div>
+                <div class="device-meta">home-server.tailf6d3b4.ts.net</div>
+                <div class="device-vitals"><span class="vital warn">CPU 73%</span><span class="vital">Mem 58%</span><span class="vital warn">66°C</span></div>
+              </div>
+              <div class="device-status"><span class="status-dot on"></span>Online</div>
+            </div>
+            <div class="device-card">
+              <div class="device-avatar">F8</div>
+              <div class="device-info">
+                <div class="device-name">Galaxy Fold 8</div>
+                <div class="device-meta">bradleys-s24-ultra.tailf6d3b4.ts.net</div>
+                <div class="device-vitals"><span class="vital">Last seen 18h ago</span></div>
+              </div>
+              <div class="device-status"><span class="status-dot off"></span>Offline</div>
+            </div>
+            <div class="device-card">
+              <div class="device-avatar">RA</div>
+              <div class="device-info">
+                <div class="device-name">ROG Ally</div>
+                <div class="device-meta">lgbtally.tailf6d3b4.ts.net</div>
+                <div class="device-vitals"><span class="vital warn">Thermal 88°C</span></div>
+              </div>
+              <div class="device-status"><span class="status-dot off"></span>Offline</div>
+            </div>
+            <div class="device-card">
+              <div class="device-avatar">SL</div>
+              <div class="device-info">
+                <div class="device-name">Senpai Laptop</div>
+                <div class="device-meta">senpais-laptop.tailf6d3b4.ts.net</div>
+                <div class="device-vitals"><span class="vital">CPU 12%</span><span class="vital">Mem 41%</span></div>
+              </div>
+              <div class="device-status"><span class="status-dot on"></span>Online</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert list panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div>
+              <div class="panel-title">Active Alerts</div>
+              <div class="panel-sub">Alert list &bull; critical first</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="alert-list">
+            <div class="alert-item">
+              <div class="alert-dot bad"></div>
+              <div class="alert-body">
+                <div class="alert-title">Critical CPU &mdash; Unraid Server</div>
+                <div class="alert-meta"><span>96% usage for 10+ min</span><span>&middot;</span><span>3 hrs ago</span></div>
+              </div>
+            </div>
+            <div class="alert-item">
+              <div class="alert-dot bad"></div>
+              <div class="alert-body">
+                <div class="alert-title">Offline &mdash; ROG Ally</div>
+                <div class="alert-meta"><span>Last seen 2 hrs ago</span><span>&middot;</span><span>Unreachable</span></div>
+              </div>
+            </div>
+            <div class="alert-item">
+              <div class="alert-dot warn"></div>
+              <div class="alert-body">
+                <div class="alert-title">High Temperature &mdash; ROG Ally</div>
+                <div class="alert-meta"><span>88°C on GPU die</span><span>&middot;</span><span>1 day ago</span></div>
+              </div>
+            </div>
+            <div class="alert-item">
+              <div class="alert-dot warn"></div>
+              <div class="alert-body">
+                <div class="alert-title">High CPU &mdash; This Machine</div>
+                <div class="alert-meta"><span>84% usage</span><span>&middot;</span><span>4 hrs ago</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Text panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div>
+              <div class="panel-title">Fleet Notes</div>
+              <div class="panel-sub">Text panel &bull; markdown body</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body text-panel">
+          <div class="kicker kicker-amber">Internal</div>
+          <h3>Q4 fleet maintenance window</h3>
+          <p>Unraid parity check completed Saturday with zero errors. ROG Ally went offline after the 2AM firmware update &mdash; investigating now via TKT-2026-008. Galaxy Fold 8 Nextcloud sync resumed after DNS exclusion was added for the internal API.</p>
+          <div class="divider"></div>
+          <ul>
+            <li>Reboot Unraid after patch window (TKT-2026-006)</li>
+            <li>Replace ROG Ally thermal pads</li>
+            <li>Review AdGuard blocklist hits on internal API</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table panel full width -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-head-left">
+          <div>
+            <div class="panel-title">Recent Events</div>
+            <div class="panel-sub">Table &bull; latest fleet activity</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:16%">Time</th>
+                <th style="width:24%">Device</th>
+                <th>Event</th>
+                <th style="width:18%">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono cell-dim">14:32</td>
+                <td>Unraid Server</td>
+                <td>Docker container &ldquo;nextcloud&rdquo; restarted</td>
+                <td><span class="pill pill-ok">ok</span></td>
+              </tr>
+              <tr>
+                <td class="mono cell-dim">14:15</td>
+                <td>ROG Ally</td>
+                <td>Device went offline &mdash; no ping response</td>
+                <td><span class="pill pill-bad">offline</span></td>
+              </tr>
+              <tr>
+                <td class="mono cell-dim">14:02</td>
+                <td>This Machine</td>
+                <td>CPU spike 84% &mdash; browser tab runaway</td>
+                <td><span class="pill pill-warn">warning</span></td>
+              </tr>
+              <tr>
+                <td class="mono cell-dim">13:50</td>
+                <td>Galaxy Fold 8</td>
+                <td>Nextcloud sync resumed</td>
+                <td><span class="pill pill-ok">ok</span></td>
+              </tr>
+              <tr>
+                <td class="mono cell-dim">13:20</td>
+                <td>Unraid Server</td>
+                <td>Array parity check complete &mdash; 0 errors</td>
+                <td><span class="pill pill-ok">ok</span></td>
+              </tr>
+              <tr>
+                <td class="mono cell-dim">12:45</td>
+                <td>ROG Ally</td>
+                <td>Thermal throttling detected (88°C)</td>
+                <td><span class="pill pill-warn">warning</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

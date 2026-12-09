@@ -6,6 +6,8 @@ import { Tooltip } from '../../components/ui/Tooltip';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { ToastManager, useToast } from '../../components/ui/Toast';
+import { sanitizeError, errorWithDetails } from '../../lib/error-sanitizer';
+import { useServers } from '../../hooks';
 
 const SEVERITY_CONFIG: Record<AlertSeverity, { color: string; bg: string; icon: string; label: string }> = {
   critical: { color: 'var(--kts-status-error)', bg: 'var(--kts-status-error-bg)', icon: '🔴', label: 'Critical' },
@@ -24,9 +26,9 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 function safeDate(iso: string | null | undefined): string {
-  if (!iso) return 'Not available';
+  if (!iso) return '';
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? 'Not available' : d.toLocaleString();
+  return isNaN(d.getTime()) ? '' : d.toLocaleString();
 }
 
 function humanizeSource(source: string | null | undefined): string {
@@ -35,14 +37,16 @@ function humanizeSource(source: string | null | undefined): string {
 }
 
 function humanizeError(message: string | null | undefined): string {
-  if (!message) return 'Not available';
+  if (!message) return '';
   // Replace common raw error text with human wording
   if (message.includes('TimeoutError') || message.includes('timed out')) return 'Connection timed out';
   if (message.includes('ECONNREFUSED')) return 'Connection refused';
   if (message.includes('ENOTFOUND')) return 'Host not found';
-  // Replace bare "unknown" with "Not available"
-  if (message.trim() === 'unknown' || message.trim() === 'Unknown') return 'Not available';
-  if (message.includes('Last seen: unknown')) return message.replace('Last seen: unknown', 'Last seen: Not available');
+  // Replace bare "unknown" with empty
+  if (message.trim() === 'unknown' || message.trim() === 'Unknown') return '';
+  if (message.includes('Last seen: unknown')) return '';
+  // Don't surface "Not available" placeholders
+  if (message.includes('Not available')) return '';
   return message;
 }
 
@@ -64,6 +68,7 @@ function isSelfDevice(deviceId: string | null | undefined): boolean {
 
 export function AlertCenter() {
   const { toasts, removeToast, addToast } = useToast();
+  const { servers } = useServers();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<AlertFilter>({});
@@ -75,17 +80,29 @@ export function AlertCenter() {
   const loadAlerts = useCallback(async () => {
     try {
       const data = await alertList(filter);
-      setAlerts(data);
+      // Filter out stale "Offline" alerts for devices that are online in the fleet
+      const knownDeviceIds = new Set(servers.map((s) => s.id));
+      knownDeviceIds.add('local'); // local machine is always online
+      const filtered = data.filter((a) => {
+        const aDeviceId = (a as { deviceId?: string }).deviceId ?? a.device_id ?? '';
+        // Never show Offline alerts for devices the app shows as Online
+        if (a.title.includes('Offline')) {
+          if (knownDeviceIds.has(aDeviceId)) return false;
+          if (a.title === 'This Machine Offline') return false;
+        }
+        return true;
+      });
+      setAlerts(filtered);
       loadErrorRef.current = false;
     } catch (e) {
       if (!loadErrorRef.current) {
         loadErrorRef.current = true;
-        addToast({ type: 'error', title: 'Failed to load alerts', message: e instanceof Error ? e.message : 'Unknown error' });
+        addToast({ type: 'error', title: 'Failed to load alerts', message: sanitizeError(e instanceof Error ? e.message : 'Unknown error') });
       }
     } finally {
       setLoading(false);
     }
-  }, [filter, addToast]);
+  }, [filter, addToast, servers]);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,7 +195,7 @@ const stats = useMemo(() => {
       {/* Header & Stats */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <h2 className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-font-size-2xl)]">Alert Center</h2>
+          <h2 className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-font-size-2xl)]"> </h2>
           <Badge variant={stats.unacknowledged > 0 ? 'danger' : 'success'} size="base" dot>
             {stats.unacknowledged} Unacknowledged
           </Badge>
@@ -194,13 +211,13 @@ const stats = useMemo(() => {
             <span className="text-green-400 font-bold">{stats.info}</span> info
           </div>
           <Tooltip content="Run auto-acknowledgment rules" position="top">
-            <Button variant="outline" size="sm" leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>} onClick={runAutoAck}>
+            <Button variant="outline" size="sm" leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14"/></svg>} onClick={runAutoAck}>
               Auto-Ack
             </Button>
           </Tooltip>
           <Tooltip content="Toggle auto-refresh (30s)" position="top">
-            <Button variant={autoRefresh ? 'primary' : 'outline'} size="sm" leftIcon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>} onClick={() => setAutoRefresh(!autoRefresh)}>
-              {autoRefresh ? '🔄 Live' : '⏸ Paused'}
+            <Button variant={autoRefresh ? 'primary' : 'outline'} size="sm" onClick={() => setAutoRefresh(!autoRefresh)}>
+              {autoRefresh ? 'Live' : 'Paused'}
             </Button>
           </Tooltip>
           <Tooltip content="Toggle filters" position="top">
@@ -289,8 +306,8 @@ const stats = useMemo(() => {
                               {isSelfDevice(alert.device_id) && <Badge variant="warning" size="xs">Self device</Badge>}
                             </div>
                             <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{humanizeError(alert.message)}</p>
-                            <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
-                              <span>Created: {safeDate(alert.created_at)}</span>
+                            <div className="flex items-center gap-3 mt-2 text-sm text-[var(--kts-text-secondary)] font-[var(--kts-font-mono)]">
+                              {alert.created_at && <span>Created: {safeDate(alert.created_at)}</span>}
                               {alert.device_id && <span>Device: {friendlyDeviceName(alert.device_id)}</span>}
                               {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
                             </div>
@@ -342,8 +359,8 @@ const stats = useMemo(() => {
                               {isSelfDevice(alert.device_id) && <Badge variant="warning" size="xs">Self device</Badge>}
                             </div>
                             <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{humanizeError(alert.message)}</p>
-                            <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
-                              <span>Created: {safeDate(alert.created_at)}</span>
+                            <div className="flex items-center gap-3 mt-2 text-sm text-[var(--kts-text-secondary)] font-[var(--kts-font-mono)]">
+                              {alert.created_at && <span>Created: {safeDate(alert.created_at)}</span>}
                               {alert.device_id && <span>Device: {friendlyDeviceName(alert.device_id)}</span>}
                               {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
                             </div>
@@ -395,8 +412,8 @@ const stats = useMemo(() => {
                               {isSelfDevice(alert.device_id) && <Badge variant="warning" size="xs">Self device</Badge>}
                             </div>
                             <p className="text-[var(--kts-text-secondary)] text-sm mt-1 truncate">{humanizeError(alert.message)}</p>
-                            <div className="flex items-center gap-3 mt-2 text-xs text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
-                              <span>Created: {safeDate(alert.created_at)}</span>
+                            <div className="flex items-center gap-3 mt-2 text-sm text-[var(--kts-text-secondary)] font-[var(--kts-font-mono)]">
+                              {alert.created_at && <span>Created: {safeDate(alert.created_at)}</span>}
                               {alert.device_id && <span>Device: {friendlyDeviceName(alert.device_id)}</span>}
                               {alert.acknowledged_at && <span>Acked: {safeDate(alert.acknowledged_at)} by {alert.acknowledged_by}</span>}
                             </div>

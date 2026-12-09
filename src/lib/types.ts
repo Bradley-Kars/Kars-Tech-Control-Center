@@ -548,6 +548,8 @@ export interface Ticket {
   created_at: string; // ISO8601
   updated_at: string; // ISO8601
   resolved_at: string | null; // ISO8601, nullable
+  customer?: Customer | null; // embedded on GET responses
+  comments?: TicketComment[]; // embedded on GET responses
 }
 
 export interface TicketComment {

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useServers, useLocalStats, useFleetStats } from '../hooks';
-import { Card, CardSection, Button, IconButton, EmptyState, StatusPill, ProgressBar, Gauge, StatusBadge } from '../components/ui';
+import { Card, CardSection, Button, IconButton, EmptyState, StatusPill, ProgressBar, Gauge, StatusBadge, Badge } from '../components/ui';
 import { DeviceAvatar } from '../components/ui/Avatar';
 import { Tooltip } from '../components/ui/Tooltip';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { PhonePage } from '../components/phone/PhonePage';
-import { SteamDeckPage } from '../components/steamdeck/SteamDeckPage';
+import { AllyPage } from '../components/ally/AllyPage';
 import { ToastManager, useToast } from '../components/ui/Toast';
 import {
   meshcentralReboot,
@@ -421,16 +421,16 @@ function UnraidDevice() {
             <Tooltip content="Reboot Unraid" position="bottom">
               <IconButton variant="ghost" size="sm" onClick={() => setConfirmAction('reboot')} aria-label="Reboot Unraid">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="23 4 23 10 17 10" />
-                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9" />
+                  <polyline points="21 12 21 8" />
+                  <line x1="21" y1="12" x2="17" y2="12" />
                 </svg>
               </IconButton>
             </Tooltip>
             <Tooltip content="Shutdown Unraid" position="bottom">
               <IconButton variant="ghost" size="sm" onClick={() => setConfirmAction('shutdown')} aria-label="Shutdown Unraid">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-                  <line x1="12" y1="2" x2="12" y2="12" />
+                  <path d="M10 20v-6h4v6m5-9H9a6 6 0 0 0-6 6v1h14v-1a6 6 0 0 0-6-6z" />
                 </svg>
               </IconButton>
             </Tooltip>
@@ -487,17 +487,20 @@ function UnraidDevice() {
               )}
             </Card>
             <Card padded>
-              <Gauge
-                size="base"
-                value={hottest != null ? Math.min(100, hottest) : 0}
-                variant={hottest != null && hottest > 75 ? 'danger' : hottest != null && hottest > 55 ? 'warning' : 'success'}
-                label="Hottest"
-                showValue={hottest != null}
-                loading={loading}
-                valueFormatter={hottest != null ? () => `${Math.round(hottest)}°C` : undefined}
-              />
-              {connected && hottest == null && (
-                <p className="text-center text-[var(--kts-text-tertiary)]" style={{ fontSize: 'var(--kts-font-size-xs)' }}>no sensor access</p>
+              {hottest != null ? (
+                <>
+                  <Gauge
+                    size="base"
+                    value={Math.min(100, hottest)}
+                    variant={hottest > 75 ? 'danger' : hottest > 55 ? 'warning' : 'success'}
+                    label="Hottest"
+                    showValue
+                    loading={loading}
+                    valueFormatter={() => `${Math.round(hottest)}°C`}
+                  />
+                </>
+              ) : (
+                <EmptyState icon="🌡" title="No sensor data" subtitle="Temperature sensors are not available on this device" size="sm" />
               )}
             </Card>
             <Card padded>
@@ -677,7 +680,7 @@ function AllyDevice() {
       </div>
     );
   }
-  return <SteamDeckPage servers={servers} />;
+  return <AllyPage server={server} />;
 }
 
 /* ------------------------------------------------------------------ */

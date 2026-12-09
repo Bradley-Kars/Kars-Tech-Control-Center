@@ -120,7 +120,7 @@ export function Gauge({
               className={`font-[var(--kts-font-mono)] font-bold tabular-nums ${loading ? 'animate-pulse' : ''}`}
               style={{ fontSize: `${fittedFontSize}px`, color: loading ? 'var(--kts-text-tertiary)' : 'var(--kts-text-primary)' }}
             >
-              {rawText}
+              {String(rawText)}
             </span>
           </div>
         )}

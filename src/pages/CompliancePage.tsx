@@ -5,6 +5,8 @@ import type { ShellResult, ServerConfig } from '../lib/types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { EmptyState } from '../components/ui';
+import { StatusPill } from '../components/ui';
 
 /**
  * Patch Compliance — fleet update status at a glance.
@@ -182,83 +184,100 @@ export function CompliancePage() {
       </div>
 
       {/* Coverage table */}
-      <Card>
-        <div
-          className="grid items-center px-4 py-2.5 border-b border-[var(--kts-border-default)] text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] uppercase tracking-wider text-[var(--kts-text-tertiary)]"
-          style={{ gridTemplateColumns: 'minmax(160px,1.4fr) 1fr 1fr auto auto', gap: '12px' }}
-        >
-          <span>Device</span>
-          <span>Status</span>
-          <span>Last checked</span>
-          <span>Agent</span>
-          <span className="text-right">Action</span>
-        </div>
-        <div className="divide-y divide-[var(--kts-border-default)]">
-          {shellServers.map((s) => {
-            const c = state[s.id];
-            const enrolled = s.meshcentral_status === 'enrolled';
-            return (
-              <div
-                key={s.id}
-                className="grid items-center px-4 py-3"
-                style={{ gridTemplateColumns: 'minmax(160px,1.4fr) 1fr 1fr auto auto', gap: '12px' }}
-              >
-                <div className="min-w-0">
-                  <span className="text-[var(--kts-font-size-sm)] font-medium text-[var(--kts-text-primary)]">
-                    {s.name}
+      {shellServers.length === 0 ? (
+        <EmptyState
+          icon="▢"
+          title="No devices to check"
+          subtitle="Add a server from the connection screen to begin patch compliance checks."
+          size="md"
+        />
+      ) : (
+        <Card>
+          <div
+            className="grid items-center px-4 py-2.5 border-b border-[var(--kts-border-default)] text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] uppercase tracking-wider text-[var(--kts-text-secondary)]"
+            style={{ gridTemplateColumns: 'minmax(170px,1.5fr) 1fr 1fr 120px auto', gap: '10px' }}
+          >
+            <span>Device</span>
+            <span>Status</span>
+            <span>Last checked</span>
+            <span>Agent</span>
+            <span className="text-right">Action</span>
+          </div>
+          <div className="divide-y divide-[var(--kts-border-default)]">
+            {shellServers.map((s) => {
+              const c = state[s.id];
+              const enrolled = s.meshcentral_status === 'enrolled';
+              return (
+                <div
+                  key={s.id}
+                  className="grid items-center px-4 py-3"
+                  style={{ gridTemplateColumns: 'minmax(170px,1.5fr) 1fr 1fr 120px auto', gap: '10px' }}
+                >
+                  <div className="min-w-0">
+                    <span className="text-[var(--kts-font-size-sm)] font-medium text-[var(--kts-text-primary)]">
+                      {s.name}
+                    </span>
+                    <span className="block text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] truncate">
+                      {s.hostname}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {statusBadge(c)}
+                    {c?.lastUpdateOk === true && <Badge variant="info" size="xs">updated</Badge>}
+                    {c?.lastUpdateOk === false && <Badge variant="danger" size="xs">update failed</Badge>}
+                  </div>
+                  <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-secondary)]">
+                    {c?.checkedAt ?? '—'}
                   </span>
-                  <span className="block text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] truncate">
-                    {s.hostname}
+                  <span title={enrolled ? 'Managed via fleet agent' : 'Direct connection — no agent enrolled'}>
+                    {enrolled ? (
+                      <StatusPill status="online" size="sm" label="Agent" />
+                    ) : (
+                      <StatusPill status="unknown" size="sm" label="Direct" />
+                    )}
                   </span>
+                  <div className="flex justify-end gap-2">
+                    <Button size="xs" variant="ghost" onClick={() => void checkAll()} disabled={checkingAll}>
+                      Check
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant={confirmUpdate === s.id ? 'danger' : 'secondary'}
+                      loading={c?.updating}
+                      disabled={c?.updating || checkingAll}
+                      onClick={() => onUpdateClick(s)}
+                    >
+                      {confirmUpdate === s.id ? 'Confirm?' : 'Update'}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  {statusBadge(c)}
-                  {c?.lastUpdateOk === true && <Badge variant="info" size="xs">updated</Badge>}
-                  {c?.lastUpdateOk === false && <Badge variant="danger" size="xs">update failed</Badge>}
+              );
+            })}
+            {servers
+              .filter((s) => s.device_type === 'phone')
+              .map((s) => (
+                <div
+                  key={s.id}
+                  className="grid items-center px-4 py-3 opacity-60"
+                  style={{ gridTemplateColumns: 'minmax(170px,1.5fr) 1fr 1fr 120px auto', gap: '10px' }}
+                >
+                  <div className="min-w-0">
+                    <span className="text-[var(--kts-font-size-sm)] font-medium text-[var(--kts-text-primary)]">
+                      {s.name}
+                    </span>
+                    <span className="block text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] truncate">
+                      {s.hostname}
+                    </span>
+                  </div>
+                  <Badge variant="subtle" size="sm">OS-managed (Play Store)</Badge>
+                  <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-secondary)]">—</span>
+                  <span>ADB</span>
+                  <span className="text-right" />
                 </div>
-                <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-secondary)]">
-                  {c?.checkedAt ?? '—'}
-                </span>
-                <span title={enrolled ? 'MeshCentral enrolled' : 'Not enrolled — SSH fallback'}>
-                  {enrolled ? '🟢 MC' : '⚪ direct'}
-                </span>
-                <div className="flex justify-end gap-2">
-                  <Button size="xs" variant="ghost" onClick={() => void checkAll()} disabled={checkingAll}>
-                    Check
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant={confirmUpdate === s.id ? 'danger' : 'secondary'}
-                    loading={c?.updating}
-                    disabled={c?.updating || checkingAll}
-                    onClick={() => onUpdateClick(s)}
-                  >
-                    {confirmUpdate === s.id ? 'Confirm?' : 'Update'}
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-          {servers
-            .filter((s) => s.device_type === 'phone')
-            .map((s) => (
-              <div
-                key={s.id}
-                className="grid items-center px-4 py-3 opacity-60"
-                style={{ gridTemplateColumns: 'minmax(160px,1.4fr) 1fr 1fr auto auto', gap: '12px' }}
-              >
-                <div className="min-w-0">
-                  <span className="text-[var(--kts-font-size-sm)] font-medium text-[var(--kts-text-primary)]">{s.name}</span>
-                  <span className="block text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] truncate">{s.hostname}</span>
-                </div>
-                <Badge variant="subtle" size="sm">OS-managed (Play Store)</Badge>
-                <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-secondary)]">—</span>
-                <span>📲 ADB</span>
-                <span className="text-right" />
-              </div>
-            ))}
-        </div>
-      </Card>
+              ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

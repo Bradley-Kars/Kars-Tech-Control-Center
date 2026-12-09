@@ -1,8 +1,10 @@
 // MC-1b — Ticketing section with live sandbox bridge + OFF-1 fallback with distinct states.
+// Three-pane email client layout: left rail (views, customers, New Ticket),
+// middle ticket list, right reading pane.
 
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../ui/Card';
-import { Badge, StatusBadge } from '../ui/Badge';
+import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Label } from '../ui/Label';
@@ -22,6 +24,7 @@ interface TicketRow {
   total: number;
   invoice_number: string | null;
   no_charge: boolean;
+  created_at?: string;
 }
 
 interface InvoiceRow {
@@ -53,11 +56,20 @@ interface TicketingOverview {
 
 const BRIDGE_URL_DEFAULT = 'http://127.0.0.1:8799';
 
+const SEVERITY_CONFIG: Record<string, { variant: string; label: string }> = {
+  new: { variant: 'subtle', label: 'New' },
+  triaged: { variant: 'info', label: 'Triaged' },
+  'in-progress': { variant: 'warning', label: 'In Progress' },
+  waiting: { variant: 'warning', label: 'Waiting' },
+  resolved: { variant: 'success', label: 'Resolved' },
+  closed: { variant: 'success', label: 'Closed' },
+};
+
 function StatCard({ label, value, tone }: { label: string; value: number | string; tone?: 'default' | 'amber' | 'red' }) {
   return (
     <Card variant={tone ?? 'subtle'} className="flex-1 min-w-[140px]" data-testid={`stat-${label.toLowerCase()}`}>
-      <div className="text-sm opacity-70">{label}</div>
-      <div className="text-3xl font-semibold mt-1" data-testid={`stat-${label.toLowerCase()}-value`}>{value}</div>
+      <div className="text-sm font-medium text-[var(--kts-text-secondary)]">{label}</div>
+      <div className="text-3xl font-bold text-[var(--kts-text-primary)] mt-1" data-testid={`stat-${label.toLowerCase()}-value`}>{value}</div>
     </Card>
   );
 }
@@ -85,6 +97,8 @@ export function TicketingPage() {
   const [createCategory, setCreateCategory] = useState('');
   const [worklogEntry, setWorklogEntry] = useState('');
   const [worklogHours, setWorklogHours] = useState(0.5);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewFilter, setViewFilter] = useState('all'); // all, open, critical, my-tickets
 
   useEffect(() => {
     let mounted = true;
@@ -145,7 +159,6 @@ export function TicketingPage() {
       });
       setWorklogEntry('');
       setWorklogHours(0.5);
-      // Refresh to reflect updated ticket
       const refreshed = await ticketingOverview();
       setData(refreshed);
       setSelected(refreshed.tickets.find((t: any) => t.id === selected.id) ?? null);
@@ -160,7 +173,6 @@ export function TicketingPage() {
     if (!selected) return;
     try {
       await ticketingChangeStatus(selected.id, newStatus);
-      // Refresh to reflect updated ticket
       const refreshed = await ticketingOverview();
       setData(refreshed);
       setSelected(refreshed.tickets.find((t: any) => t.id === selected.id) ?? selected);
@@ -178,7 +190,7 @@ export function TicketingPage() {
     );
   }
 
-  const { overview, tickets, invoices, from_mock, offline_reason } = data ?? {
+  const { overview, tickets, from_mock, offline_reason } = data ?? {
     overview: { open: 0, critical: 0, overdue: 0, tickets_total: 0, invoices_total: 0, collected: 0, outstanding: 0 },
     tickets: [],
     invoices: [],
@@ -186,13 +198,43 @@ export function TicketingPage() {
     offline_reason: 'none',
   };
 
-  // Live bridge doesn't send hours/total/invoice_number - detect live data
   const isLiveData = !from_mock && offline_reason === 'none';
 
+  // Filter tickets
+  const filteredTickets = useMemo(() => {
+    return tickets.filter((t) => {
+      const matchesSearch = !searchQuery ||
+        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.client_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.id.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesView = viewFilter === 'all' ||
+        (viewFilter === 'open' && t.status !== 'resolved' && t.status !== 'closed') ||
+        (viewFilter === 'critical' && t.status === 'critical') ||
+        (viewFilter === 'my-tickets' && t.client_id !== 'Unassigned');
+      return matchesSearch && matchesView;
+    });
+  }, [tickets, searchQuery, viewFilter]);
+
+  // Customer list with counts for left rail
+  const customers = useMemo(() => {
+    const counts = new Map<string, number>();
+    tickets.forEach((t) => {
+      const key = t.client_id || 'Unassigned';
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  }, [tickets]);
+
   return (
-    <div className="p-6 space-y-6" data-testid="ticketing-page">
+    <div className="p-6 h-full flex flex-col gap-6" data-testid="ticketing-page">
+      {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-xl font-semibold">Ticketing</h1>
+        <div>
+          <h1 className="text-xl font-heading font-bold">Ticket Queue</h1>
+          <p className="text-[var(--kts-text-secondary)] text-xs">
+            {overview.open} open · {overview.critical} critical · {overview.tickets_total} total
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           {from_mock && <Badge variant="info">MC-1 · mock data</Badge>}
           {!from_mock && <Badge variant="success">MC-1b · live bridge</Badge>}
@@ -202,26 +244,22 @@ export function TicketingPage() {
         </div>
       </div>
 
-      {/* OFF-1 offline banner with specific reason */}
+      {/* OFF-1 offline banner */}
       {data?.offline_reason && data.offline_reason !== 'none' && (
         <Card variant="amber" className="p-4">
           <div className="flex items-center gap-2">
             <span className="text-lg">⚠</span>
             <div>
-              <div className="font-semibold">
-                OFF-1 — {offlineReasonLabel(data.offline_reason)}
-              </div>
+              <div className="font-semibold">OFF-1 — {offlineReasonLabel(data.offline_reason)}</div>
               <div className="text-sm opacity-80">
                 Could not reach the ticketing bridge at <code>127.0.0.1:8799</code>. Showing mock data as fallback.
-                Configure the bridge URL and token in <code>~/.config/master-control/config.private.json</code> and set
-                <code>use_live_bridge: true</code> to enable live data.
               </div>
             </div>
           </div>
         </Card>
       )}
 
-      {/* Create ticket form */}
+      {/* Create ticket form (inline in left rail when creating) */}
       {creating && (
         <Card variant="subtle" className="p-4">
           <div className="text-sm font-semibold mb-2">New Ticket</div>
@@ -279,12 +317,295 @@ export function TicketingPage() {
         </Card>
       )}
 
-      {/* Cards */}
+      {/* Three-pane layout */}
+      <div className="flex-1 flex gap-4 min-h-[400px]">
+        {/* LEFT RAIL: Views + Customers + New Ticket */}
+        <div className="flex-none w-[320px] flex flex-col gap-4">
+          <Card padded={false}>
+            <div className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)] uppercase tracking-wider">Views</span>
+              </div>
+              <div className="space-y-1">
+                <button
+                  onClick={() => { setViewFilter('all'); setSelected(null); }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${viewFilter === 'all' ? 'bg-[var(--kts-brand-primary-alpha)] text-[var(--kts-brand-primary)]' : 'text-[var(--kts-text-secondary)] hover:bg-[var(--kts-bg-tertiary)]'}`}
+                >
+                  <span className="font-medium">All tickets</span>
+                  <span className="ml-auto text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">{tickets.length}</span>
+                </button>
+                <button
+                  onClick={() => { setViewFilter('open'); setSelected(null); }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${viewFilter === 'open' ? 'bg-[var(--kts-brand-primary-alpha)] text-[var(--kts-brand-primary)]' : 'text-[var(--kts-text-secondary)] hover:bg-[var(--kts-bg-tertiary)]'}`}
+                >
+                  <span className="font-medium">Open</span>
+                  <span className="ml-auto text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">{overview.open}</span>
+                </button>
+                <button
+                  onClick={() => { setViewFilter('critical'); setSelected(null); }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${viewFilter === 'critical' ? 'bg-[var(--kts-brand-primary-alpha)] text-[var(--kts-brand-primary)]' : 'text-[var(--kts-text-secondary)] hover:bg-[var(--kts-bg-tertiary)]'}`}
+                >
+                  <span className="font-medium">Critical</span>
+                  <span className="ml-auto text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">{overview.critical}</span>
+                </button>
+                <button
+                  onClick={() => { setViewFilter('my-tickets'); setSelected(null); }}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${viewFilter === 'my-tickets' ? 'bg-[var(--kts-brand-primary-alpha)] text-[var(--kts-brand-primary)]' : 'text-[var(--kts-text-secondary)] hover:bg-[var(--kts-bg-tertiary)]'}`}
+                >
+                  <span className="font-medium">Assigned to me</span>
+                  <span className="ml-auto text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">{tickets.filter(t => t.client_id !== 'Unassigned').length}</span>
+                </button>
+              </div>
+            </div>
+          </Card>
+
+          <Card padded={false}>
+            <div className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)] uppercase tracking-wider">Customers</span>
+              </div>
+              <div className="space-y-1">
+                {customers.map(({ name, count }) => (
+                  <button
+                    key={name}
+                    onClick={() => {
+                      setViewFilter('all');
+                      setSelected(null);
+                      setSearchQuery(name);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors text-[var(--kts-text-secondary)] hover:bg-[var(--kts-bg-tertiary)] hover:text-[var(--kts-text-primary)]"
+                  >
+                    <span className="font-medium truncate">{name}</span>
+                    <span className="ml-auto text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">{count}</span>
+                  </button>
+                ))}
+                {customers.length === 0 && (
+                  <div className="px-3 py-2 text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)]">No customers</div>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          <Card variant="subtle" padded={false}>
+            <div className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)] uppercase tracking-wider">Quick actions</span>
+              </div>
+              <Button onClick={() => setCreating(!creating)} className="w-full" variant="outline">
+                {creating ? 'Cancel' : 'New Ticket'}
+              </Button>
+            </div>
+          </Card>
+
+          <div className="flex-1" />
+        </div>
+
+        {/* MIDDLE PANE: Ticket list */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex items-center justify-between gap-4 mb-2">
+            <div className="relative flex-1">
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.currentTarget.value)}
+                placeholder="Search tickets…"
+                className="pl-9"
+              />
+              <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kts-text-tertiary)]">🔍</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={viewFilter === 'all' ? 'subtle' : 'info'} size="xs" dot={viewFilter !== 'all'}>
+                {viewFilter.replace('-', ' ')}
+              </Badge>
+              <Button variant="ghost" size="sm" onClick={() => { setViewFilter('all'); setSearchQuery(''); }}>
+                Clear
+              </Button>
+            </div>
+          </div>
+
+          <Card padded={false}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" data-testid="ticket-table">
+                <thead>
+                  <tr className="text-left border-b border-[var(--kts-border-default)]">
+                    <th className="p-3 font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em] text-[10px] w-20">Customer</th>
+                    <th className="p-3 font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em] text-[10px]">Title</th>
+                    <th className="p-3 font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em] text-[10px] w-24">Status</th>
+                    <th className="p-3 font-medium text-[var(--kts-text-secondary)] uppercase tracking-[0.08em] text-[10px] w-16 text-right">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTickets.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6 text-center text-[var(--kts-text-secondary)]">
+                        No tickets found
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredTickets.map((t) => {
+                      const cfg = SEVERITY_CONFIG[t.status] ?? { variant: 'subtle', label: t.status };
+                      return (
+                        <tr
+                          key={t.id}
+                          className={`border-b border-[var(--kts-border-default)] cursor-pointer hover:bg-[var(--kts-bg-tertiary)] transition-colors ${selected?.id === t.id ? 'bg-[var(--kts-brand-primary-alpha)]' : ''}`}
+                          onClick={() => setSelected(t)}
+                          data-testid={`ticket-row-${t.id}`}
+                        >
+                          <td className="p-3 font-mono">{t.client_id}</td>
+                          <td className="p-3 truncate max-w-[200px]">{t.title}</td>
+                          <td className="p-3">
+                            <Badge variant={cfg.variant as any} size="xs" dot>
+                              {cfg.label}
+                            </Badge>
+                          </td>
+                          <td className="p-3 text-right font-mono text-[var(--kts-text-tertiary)] text-[10px]">
+                            {t.created_at ?? '—'}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <div className="flex-1" />
+        </div>
+
+        {/* RIGHT PANE: Reading pane */}
+        <div className="flex-none w-[420px] flex flex-col min-w-0">
+          {selected ? (
+            <Card variant="dual" className="flex-1 flex flex-col" data-testid="ticket-detail">
+              <div className="p-4 border-b border-[var(--kts-border-default)] flex-shrink-0">
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div>
+                    <h2 className="font-[var(--kts-font-heading)] font-bold text-[var(--kts-text-primary)] text-[var(--kts-font-size-lg)] leading-tight">
+                      {selected.title}
+                    </h2>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)]">{selected.id}</span>
+                      <Badge variant={SEVERITY_CONFIG[selected.status]?.variant ?? 'subtle'} size="xs">
+                        {SEVERITY_CONFIG[selected.status]?.label ?? selected.status}
+                      </Badge>
+                      <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                        {selected.client_id === 'Unassigned' ? 'Unassigned' : selected.client_id}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Button variant="ghost" size="sm" onClick={() => handleChangeStatus('new')}>
+                    New
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleChangeStatus('triaged')}>
+                    Triaged
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleChangeStatus('in-progress')}>
+                    In Progress
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleChangeStatus('waiting')}>
+                    Waiting
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleChangeStatus('resolved')}>
+                    Resolved
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleChangeStatus('closed')}>
+                    Closed
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                {/* Description */}
+                <div className="mb-6">
+                  <h3 className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)] uppercase tracking-wider mb-2">Description</h3>
+                  <div className="prose prose-sm max-w-none text-[var(--kts-text-secondary)]">
+                    {selected.title} — {selected.client_id === 'Unassigned' ? 'Customer: Unassigned' : `Customer: ${selected.client_id}`}.
+                  </div>
+                </div>
+
+                {/* Thread */}
+                <div className="mb-6">
+                  <h3 className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)] uppercase tracking-wider mb-3">Thread</h3>
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-full bg-[var(--kts-brand-primary)] flex items-center justify-center text-[var(--kts-font-mono)] text-[10px] font-bold">
+                        {selected.client_id.charAt(0)}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-baseline gap-2 mb-1">
+                          <span className="font-medium text-[var(--kts-text-primary)] text-[var(--kts-font-size-sm)]">
+                            {selected.client_id === 'Unassigned' ? 'Unassigned' : selected.client_id}
+                          </span>
+                          <span className="text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)] font-[var(--kts-font-mono)]">
+                            {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-[var(--kts-text-secondary)] text-sm leading-relaxed">
+                          {selected.title}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Composer */}
+              <div className="p-4 border-t border-[var(--kts-border-default)] bg-[var(--kts-bg-secondary)] flex-shrink-0">
+                <div className="space-y-3">
+                  <div className="text-[var(--kts-font-size-xs)] font-[var(--kts-font-mono)] text-[var(--kts-text-tertiary)] uppercase tracking-wider mb-1">Add a comment</div>
+                  <div className="relative">
+                    <Input
+                      value={worklogEntry}
+                      onChange={(e) => setWorklogEntry(e.currentTarget.value)}
+                      placeholder="Write a comment…"
+                      className="pr-14"
+                    />
+                    <Button
+                      onClick={() => {
+                        if (!worklogEntry.trim()) return;
+                        handleAddWorklog();
+                      }}
+                      className="absolute right-2 top-2"
+                      variant="primary"
+                      size="sm"
+                    >
+                      Send
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-4 text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)]">
+                    <span>Hours: {worklogHours}</span>
+                    <input
+                      type="number"
+                      value={worklogHours}
+                      onChange={(e) => setWorklogHours(parseFloat(e.currentTarget.value) || 0.5)}
+                      step="0.5"
+                      min="0.5"
+                      className="w-16 bg-[var(--kts-bg-primary)] border border-[var(--kts-border-default)] rounded px-2 py-1 text-sm text-[var(--kts-text-primary)]"
+                    />
+                    <span className="ml-auto text-[var(--kts-font-size-xs)] text-[var(--kts-text-tertiary)]">
+                      Payment: uninvoiced
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ) : (
+            <Card variant="subtle" className="flex-1 flex flex-col items-center justify-center text-center">
+              <div className="space-y-2">
+                <span className="text-2xl">📭</span>
+                <p className="text-[var(--kts-text-secondary)]">Select a ticket to view details</p>
+                <p className="text-[var(--kts-text-tertiary)] text-xs">Open a ticket from the list to read and respond.</p>
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Stat cards at bottom */}
       <div className="flex flex-wrap gap-4">
         <StatCard label="Open" value={overview.open} />
         <StatCard label="Critical" value={overview.critical} tone={overview.critical > 0 ? 'red' : undefined} />
-        {/* Live data carries no hours/total/due-date, so "overdue" cannot be computed:
-            show n/a rather than a fabricated 0. Same for Collected below. */}
         <StatCard
           label="Overdue"
           value={isLiveData ? 'n/a' : overview.overdue}
@@ -295,124 +616,20 @@ export function TicketingPage() {
         <StatCard label="Collected" value={isLiveData ? 'n/a' : overview.collected} />
       </div>
 
-      {/* Ticket list */}
-      <Card padded={false}>
-        <table className="w-full text-sm" data-testid="ticket-table">
-          <thead>
-            <tr className="text-left border-b border-[var(--kts-border-default)]">
-              <th className="p-3">Ticket</th>
-              <th className="p-3">Title</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Client</th>
-              <th className="p-3 text-right">Hours</th>
-              <th className="p-3 text-right">Total</th>
-              <th className="p-3">Invoice</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tickets.map((t) => {
-              const inv = invoices.find((i) => i.ticket_id === t.id) ?? null;
-              const isLive = isLiveData;
-              return (
-                <tr
-                  key={t.id}
-                  className="border-b border-[var(--kts-border-default)] cursor-pointer hover:bg-[var(--kts-bg-tertiary)]"
-                  onClick={() => setSelected(t)}
-                  data-testid={`ticket-row-${t.id}`}
-                >
-                  <td className="p-3 font-mono">{t.id}</td>
-                  <td className="p-3">{t.title}</td>
-                  <td className="p-3">
-                    <StatusBadge state={t.status === 'closed' ? 'stopped' : 'unknown'} label={t.status} />
-                  </td>
-                  <td className="p-3 font-mono">{t.client_id}</td>
-                  <td className="p-3 text-right">{isLive ? 'n/a' : t.hours}</td>
-                  <td className="p-3 text-right">{isLive ? 'n/a' : t.total.toFixed(2)}</td>
-                  <td className="p-3 font-mono">
-                    {inv && !isLive ? (
-                      <span>
-                        {inv.number}
-                        {inv.no_charge && <Badge variant="subtle" className="ml-2">no-charge</Badge>}
-                      </span>
-                    ) : (
-                      <span className="opacity-50">{isLive ? 'n/a' : '—'}</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
-
-      {/* Detail strip */}
-      {selected && (
-        <Card variant="dual" data-testid="ticket-detail">
-          <div className="text-sm font-semibold mb-2">Selected</div>
-          <div className="font-mono">{selected.id}</div>
-          <div>{selected.title}</div>
-          <div className="mt-1">
-            invoice:{' '}
-            {isLiveData ? 'n/a' : invoices.find((i) => i.ticket_id === selected.id)?.number ?? 'none'}
-          </div>
-          <div className="mt-2">
-            Status:{' '}
-            <select
-              value={selected.status}
-              onChange={(e) => handleChangeStatus(e.currentTarget.value)}
-            >
-              <option value="new">New</option>
-              <option value="triaged">Triaged</option>
-              <option value="in-progress">In Progress</option>
-              <option value="waiting">Waiting</option>
-              <option value="resolved">Resolved</option>
-              <option value="closed">Closed</option>
-            </select>
-          </div>
-          <div className="mt-2">
-            <div className="text-sm font-semibold mb-1">Worklog</div>
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-1">
-                <Label>Entry</Label>
-                <Input
-                  value={worklogEntry}
-                  onChange={(e) => setWorklogEntry(e.currentTarget.value)}
-                  placeholder="Describe the work done"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <Label>Hours</Label>
-                <Input
-                  type="number"
-                  value={worklogHours}
-                  onChange={(e) => setWorklogHours(parseFloat(e.currentTarget.value) || 0.5)}
-                />
-              </div>
-              <Button
-                onClick={() => {
-                  if (!worklogEntry.trim()) return;
-                  handleAddWorklog();
-                }}
-              >
-                Add Worklog
-              </Button>
+      {/* Settings placeholder */}
+      <Card variant="subtle" className="mt-4" data-testid="ticketing-settings">
+        <div className="p-4">
+          <div className="text-sm font-semibold mb-1">Bridge connection</div>
+          <div className="text-sm opacity-70 space-y-1">
+            <div>Default URL: <code>{BRIDGE_URL_DEFAULT}</code> (loopback only).</div>
+            <div>
+              MC-1b reads the bridge URL and token from <code>~/.config/master-control/config.private.json</code>
+              (mode 0o600). Token never enters the frontend, never in servers.json, never logged.
             </div>
-          </div>
-        </Card>
-      )}
-
-      {/* Settings placeholder (design only — token never enters the frontend) */}
-      <Card variant="subtle" data-testid="ticketing-settings">
-        <div className="text-sm font-semibold mb-1">Bridge connection</div>
-        <div className="text-sm opacity-70 space-y-1">
-          <div>Default URL: <code>{BRIDGE_URL_DEFAULT}</code> (loopback only).</div>
-          <div>
-            MC-1b reads the bridge URL and token from <code>~/.config/master-control/config.private.json</code>
-            (mode 0o600). Token never enters the frontend, never in servers.json, never logged.
-          </div>
-          <div>
-            Set <code>use_live_bridge: true</code> and provide <code>bridge_token</code> to enable live data.
-            Current mode: {from_mock ? 'MC-1 (mock)' : data?.offline_reason && data.offline_reason !== 'none' ? 'OFF-1 (' + offlineReasonLabel(data.offline_reason) + ')' : 'MC-1b (live)'}.
+            <div>
+              Set <code>use_live_bridge: true</code> and provide <code>bridge_token</code> to enable live data.
+              Current mode: {from_mock ? 'MC-1 (mock)' : data?.offline_reason && data.offline_reason !== 'none' ? 'OFF-1 (' + offlineReasonLabel(data.offline_reason) + ')' : 'MC-1b (live)'}.
+            </div>
           </div>
         </div>
       </Card>

@@ -63,15 +63,15 @@ function MeshCentralCard() {
   };
 
   return (
-    <Card>
-      <CardSection title="MeshCentral" subtitle="Primary transport — fleet sync & live agent stats">
+    <Card className="w-full">
+      <CardSection title="Fleet sync" subtitle="Sync devices and live agent status">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4 flex-wrap" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
             <Badge variant={connected != null && connected > 0 ? 'success' : 'default'} size="sm" dot={connected != null && connected > 0}>
               {connected != null && total != null ? `${connected}/${total} agents up` : 'Checking…'}
             </Badge>
             <Link to="/meshcentral" className="text-[var(--kts-brand-primary)] hover:underline" style={{ fontSize: 'var(--kts-font-size-sm)' }}>
-              Open MeshCentral console →
+              Open fleet console →
             </Link>
           </div>
           <Button variant="primary" size="sm" onClick={handleSync} loading={syncing}>Sync Fleet</Button>
@@ -107,14 +107,14 @@ export function SettingsPage() {
   } = useAppContext();
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-5xl">
       <h1 className="font-[var(--kts-font-heading)] font-bold" style={{ fontSize: 'var(--kts-font-size-4xl)', letterSpacing: '-0.02em' }}>
         Settings
       </h1>
 
-      {/* Appearance */}
-      <Card>
-        <CardSection title="Appearance" subtitle="Theme, density & motion">
+      {/* General */}
+      <Card className="w-full">
+        <CardSection title="General" subtitle="Theme, density & motion">
           <div className="space-y-6">
             <RadioGroup
               label="Theme"
@@ -147,7 +147,7 @@ export function SettingsPage() {
       </Card>
 
       {/* Notifications */}
-      <Card>
+      <Card className="w-full">
         <CardSection title="Notifications" subtitle="Desktop alerts for fleet events">
           <Switch
             label="Enable notifications"

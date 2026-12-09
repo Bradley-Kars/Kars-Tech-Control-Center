@@ -72,7 +72,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               </span>
             )}
             {description && (
-              <span className="truncate" style={{ fontSize: 'var(--kts-font-size-xs)', color: 'var(--kts-text-tertiary)' }}>
+              <span className="truncate" style={{ fontSize: 'var(--kts-font-size-xs)', color: 'var(--kts-text-secondary)' }}>
                 {description}
               </span>
             )}
@@ -208,7 +208,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
               </span>
             )}
             {description && (
-              <span className="truncate" style={{ fontSize: 'var(--kts-font-size-xs)', color: 'var(--kts-text-tertiary)' }}>
+              <span className="truncate" style={{ fontSize: 'var(--kts-font-size-xs)', color: 'var(--kts-text-secondary)' }}>
                 {description}
               </span>
             )}
@@ -346,7 +346,7 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(
               </span>
             )}
             {description && (
-              <span className="truncate" style={{ fontSize: 'var(--kts-font-size-xs)', color: 'var(--kts-text-tertiary)' }}>
+              <span className="truncate" style={{ fontSize: 'var(--kts-font-size-xs)', color: 'var(--kts-text-secondary)' }}>
                 {description}
               </span>
             )}

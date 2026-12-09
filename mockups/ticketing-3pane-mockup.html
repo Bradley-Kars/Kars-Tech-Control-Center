@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KTS Master Control — Ticketing Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0A1628;
+    --panel: #101E33;
+    --panel-2: #152A47;
+    --line: rgba(139,157,179,0.16);
+    --muted: #8B9DB3;
+    --off: #EDF2F7;
+    --teal: #2DD4BF;
+    --teal-dim: #1B8F82;
+    --amber: #F5A623;
+    --amber-dim: #C9860F;
+    --radius: 10px;
+    --radius-sm: 8px;
+    --radius-pill: 999px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --font-heading: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root {
+    height: 100%;
+    background: var(--ink);
+    color: var(--off);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+  h1,h2,h3,.kicker { font-family: var(--font-heading); letter-spacing: -0.02em; font-weight: 600; }
+  .kicker { font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; }
+
+  /* ================= App Shell ================= */
+  #root {
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(10,22,40,0.86);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 24px;
+    max-width: 1140px;
+    margin: 0 auto;
+  }
+  .app-title {
+    font-family: var(--font-heading);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--off);
+  }
+  .app-title .dot {
+    width: 8px; height: 8px;
+    background: var(--teal);
+    border-radius: 50%;
+    margin-right: 8px;
+    display: inline-block;
+  }
+
+  /* ================= 3-Pane Layout ================= */
+  .app-main {
+    flex: 1;
+    display: flex;
+    height: calc(100vh - 64px);
+    overflow: hidden;
+  }
+
+  /* ---- Left Rail ---- */
+  .left-rail {
+    width: 320px;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .left-rail .section {
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--line);
+  }
+  .left-rail .section:last-child { border-bottom: none; }
+  .left-rail .section-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: var(--space-3);
+  }
+  .left-rail .new-ticket-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 20px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--amber);
+    color: #241300;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s, background .15s;
+    white-space: nowrap;
+  }
+  .left-rail .new-ticket-btn:hover { background: #ffb638; transform: translateY(-1px); box-shadow: 0 8px 20px -6px rgba(245,166,35,0.5); }
+
+  .view-list { display: flex; flex-direction: column; gap: 4px; }
+  .view-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+    font-family: var(--font-body);
+    transition: background .15s, color .15s;
+  }
+  .view-item:hover { background: rgba(255,255,255,0.03); color: var(--off); }
+  .view-item.active {
+    background: var(--teal);
+    color: #082421;
+  }
+  .view-item .count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.7;
+  }
+
+  .customer-list .customer-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+    transition: background .15s, color .15s;
+  }
+  .customer-list .customer-item:hover { background: rgba(255,255,255,0.03); color: var(--off); }
+  .customer-item .avatar {
+    width: 24px; height: 24px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(135deg, var(--teal), var(--teal-dim));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    color: #082421;
+  }
+
+  /* ---- Middle Pane ---- */
+  .middle-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .middle-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-3);
+    width: 260px;
+  }
+  .search-bar input {
+    background: transparent;
+    border: none;
+    color: var(--off);
+    font-size: 13px;
+    outline: none;
+    flex: 1;
+  }
+  .search-bar .kicker {
+    color: var(--muted);
+    font-size: 11px;
+    margin-right: var(--space-1);
+  }
+
+  .filter-chips {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    overflow-x: auto;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--teal);
+    color: #082421;
+    border-color: var(--teal);
+  }
+  .chip .remove {
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .sort-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .sort-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  .sort-select {
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--off);
+    font-size: 12px;
+    font-family: var(--font-body);
+    padding: var(--space-1) var(--space-2);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .ticket-list {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .ticket-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 160px 120px 140px;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    align-items: center;
+    transition: background .15s;
+  }
+  .ticket-row:hover { background: rgba(255,255,255,0.03); }
+  .ticket-row.selected { background: var(--panel-2); border-left: 3px solid var(--teal); }
+  .ticket-row.unread { border-left: 3px solid var(--amber); }
+  .ticket-row .checkbox {
+    width: 18px; height: 18px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ticket-row .checkbox.checked {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #082421;
+  }
+  .ticket-row .customer { font-size: 13px; font-family: var(--font-body); }
+  .ticket-row .title { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ticket-row .preview { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-body); }
+  .ticket-row .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+  }
+  .status-critical { background: rgba(239,68,68,0.15); color: var(--off); }
+  .status-high { background: rgba(245,166,35,0.15); color: var(--off); }
+  .status-medium { background: rgba(139,157,179,0.15); color: var(--muted); }
+  .status-low { background: rgba(34,197,94,0.15); color: var(--muted); }
+  .ticket-row .updated { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  /* ---- Right Pane ---- */
+  .right-pane {
+    width: 420px;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-2);
+    overflow: hidden;
+  }
+  .right-pane.empty {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: var(--space-6);
+  }
+  .right-pane.empty .empty-icon {
+    font-size: 48px;
+    margin-bottom: var(--space-3);
+  }
+  .right-pane.empty .empty-title {
+    font-family: var(--font-heading);
+    font-size: 19px;
+    font-weight: 600;
+    margin-bottom: var(--space-1);
+  }
+  .right-pane.empty .empty-sub {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .ticket-header {
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--line);
+  }
+  .ticket-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .ticket-customer-avatar {
+    width: 40px; height: 40px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(135deg, var(--teal), var(--teal-dim));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    color: #082421;
+  }
+  .ticket-customer-name { font-weight: 600; font-size: 15px; }
+  .ticket-customer-email { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+  .ticket-controls {
+    display: flex;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+  .badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+  }
+  .status-open { background: rgba(45,212,191,0.15); color: var(--teal); }
+  .status-inprogress { background: rgba(239,68,68,0.15); color: var(--off); }
+  .status-resolved { background: rgba(34,197,94,0.15); color: var(--muted); }
+  .status-closed { background: rgba(139,157,179,0.15); color: var(--muted); }
+  .priority-high { background: rgba(245,166,35,0.15); color: var(--off); }
+
+  .ticket-description {
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--line);
+  }
+  .ticket-description .kicker {
+    margin-bottom: var(--space-2);
+  }
+  .ticket-description p {
+    color: var(--off);
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  .comments-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .comment {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .comment-avatar {
+    width: 28px; height: 28px;
+    border-radius: var(--radius-pill);
+    background: var(--ink);
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    color: var(--off);
+  }
+  .comment-body {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: var(--space-2) var(--space-3);
+  }
+  .comment-header {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+  }
+  .comment-author { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--teal); }
+  .comment-time { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-left: var(--space-1); }
+  .comment-text { color: var(--off); font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+
+  .composer {
+    border-top: 1px solid var(--line);
+    padding: var(--space-3) var(--space-4);
+    background: var(--panel-2);
+  }
+  .composer textarea {
+    width: 100%;
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--off);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: var(--space-2) var(--space-3);
+    resize: vertical;
+    min-height: 80px;
+    outline: none;
+  }
+  .composer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  /* ---- Details Panel ---- */
+  .details-panel {
+    padding: var(--space-4);
+    border-top: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+  .details-panel .kicker {
+    margin-bottom: var(--space-3);
+  }
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--space-1) 0;
+    font-size: 12px;
+    font-family: var(--font-mono);
+  }
+  .detail-row .label { color: var(--muted); }
+  .detail-row .value { color: var(--off); }
+
+  /* Responsive: single pane on narrow screens */
+  @media (max-width: 960px) {
+    .app-main { flex-direction: column; }
+    .left-rail { width: 100%; height: 200px; border-right: none; border-bottom: 1px solid var(--line); overflow-y: auto; }
+    .middle-pane { border-right: none; height: calc(100% - 200px); }
+    .right-pane { width: 100%; height: calc(100% - 200px); border-top: 1px solid var(--line); }
+    .ticket-row { grid-template-columns: 32px 1fr 120px 120px 120px; }
+  }
+</style>
+</head>
+<body>
+<div id="root">
+  <header>
+    <nav>
+      <div class="app-title"><span class="dot"></span>KTS Master Control</div>
+      <div style="display: flex; align-items: center; gap: var(--space-4); color: var(--muted); font-family: var(--font-mono); font-size: 13px;">
+        <span>Bradley · B</span>
+      </div>
+    </nav>
+  </header>
+
+  <div class="app-main">
+    <!-- Left Rail -->
+    <aside class="left-rail">
+      <div class="section">
+        <button class="new-ticket-btn">+ New Ticket</button>
+      </div>
+      <div class="section">
+        <div class="section-title">Views</div>
+        <div class="view-list">
+          <div class="view-item active">
+            <span>All</span>
+            <span class="count">14</span>
+          </div>
+          <div class="view-item">
+            <span>Open</span>
+            <span class="count">5</span>
+          </div>
+          <div class="view-item">
+            <span>In Progress</span>
+            <span class="count">3</span>
+          </div>
+          <div class="view-item">
+            <span>Resolved</span>
+            <span class="count">4</span>
+          </div>
+          <div class="view-item">
+            <span>Closed</span>
+            <span class="count">2</span>
+          </div>
+          <div class="view-item">
+            <span>Unassigned</span>
+            <span class="count">1</span>
+          </div>
+          <div class="view-item">
+            <span>High Priority</span>
+            <span class="count">2</span>
+          </div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title">Customers</div>
+        <div class="customer-list">
+          <div class="customer-item">
+            <div class="avatar">AB</div>
+            <span>Adam Dewey</span>
+          </div>
+          <div class="customer-item">
+            <div class="avatar">OK</div>
+            <span>Ophelia Kegg</span>
+          </div>
+          <div class="customer-item">
+            <div class="avatar">RS</div>
+            <span>Rihan S</span>
+          </div>
+          <div class="customer-item">
+            <div class="avatar">RV</div>
+            <span>Rinki V</span>
+          </div>
+          <div class="customer-item">
+            <div class="avatar">TK</div>
+            <span>Terri Kussart</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Middle Pane -->
+    <main class="middle-pane">
+      <div class="middle-header">
+        <div class="search-bar">
+          <span class="kicker">/</span>
+          <input type="text" placeholder="Search tickets...">
+        </div>
+      </div>
+      <div class="filter-chips">
+        <div class="chip active">All</div>
+        <div class="chip">Open</div>
+        <div class="chip">In Progress</div>
+        <div class="chip">Resolved</div>
+        <div class="chip">Closed</div>
+        <div class="chip">High Priority</div>
+        <div class="chip">Unassigned</div>
+      </div>
+      <div class="sort-bar">
+        <span class="sort-label">Sort by</span>
+        <select class="sort-select">
+          <option>Updated (newest)</option>
+          <option>Created (newest)</option>
+          <option>Priority (highest)</option>
+        </select>
+      </div>
+      <div class="ticket-list">
+        <div class="ticket-row selected unread">
+          <div class="checkbox"></div>
+          <div class="customer">Adam Dewey</div>
+          <div class="title">Critical CPU on Unraid server</div>
+          <div class="preview">CPU usage at 96% for over 10 minutes...</div>
+          <div class="status-pill status-critical">Critical</div>
+          <div class="updated">3 hrs ago</div>
+        </div>
+        <div class="ticket-row">
+          <div class="checkbox checked"></div>
+          <div class="customer">Ophelia Kegg</div>
+          <div class="title">Fold 8 offline after firmware update</div>
+          <div class="preview">Device not responding to ping after 2AM update...</div>
+          <div class="status-pill status-high">Open</div>
+          <div class="updated">5 hrs ago</div>
+        </div>
+        <div class="ticket-row">
+          <div class="checkbox"></div>
+          <div class="customer">Rihan S</div>
+          <div class="title">ROG Ally thermal throttling</div>
+          <div class="preview">GPU temp hitting 88°C during gaming...</div>
+          <div class="status-pill status-medium">In Progress</div>
+          <div class="updated">1 day ago</div>
+        </div>
+        <div class="ticket-row unread">
+          <div class="checkbox"></div>
+          <div class="customer">Terri Kussart</div>
+          <div class="title">Nextcloud sync failing on mobile</div>
+          <div class="preview">Photos not uploading since yesterday...</div>
+          <div class="status-pill status-medium">Open</div>
+          <div class="updated">2 days ago</div>
+        </div>
+        <div class="ticket-row">
+          <div class="checkbox"></div>
+          <div class="customer">Adam Dewey</div>
+          <div class="title">Patch Compliance report missing</div>
+          <div class="preview">Weekly compliance report not generated...</div>
+          <div class="status-pill status-medium">Resolved</div>
+          <div class="updated">3 days ago</div>
+        </div>
+        <div class="ticket-row">
+          <div class="checkbox"></div>
+          <div class="customer">Unassigned</div>
+          <div class="title">AdGuard DNS blocks internal API</div>
+          <div class="preview">Internal services unreachable via AdGuard...</div>
+          <div class="status-pill status-medium">Open</div>
+          <div class="updated">1 week ago</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Pane -->
+    <section class="right-pane">
+      <div class="ticket-header">
+        <div class="ticket-meta">
+          <div class="ticket-customer-avatar">AD</div>
+          <div>
+            <div class="ticket-customer-name">Adam Dewey</div>
+            <div class="ticket-customer-email">adam.dewey@example.com</div>
+          </div>
+          <div class="ticket-controls">
+            <span class="badge-pill status-open">Open</span>
+            <span class="badge-pill priority-high">High Priority</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticket-description">
+        <div class="kicker">Description</div>
+        <p>Critical CPU on Unraid server — CPU usage at 96% for over 10 minutes. Thermal sensors reading 88°C on node 1. Need immediate investigation before thermal shutdown.</p>
+      </div>
+
+      <div class="comments-section">
+        <div class="comment">
+          <div class="comment-avatar">AD</div>
+          <div class="comment-body">
+            <div class="comment-header">
+              <span class="comment-author">Adam Dewey</span>
+              <span class="comment-time">2 hrs ago</span>
+            </div>
+            <p class="comment-text">Just noticed the server is sluggish. Can you check what's driving CPU up?</p>
+          </div>
+        </div>
+        <div class="comment">
+          <div class="comment-avatar">BK</div>
+          <div class="comment-body">
+            <div class="comment-header">
+              <span class="comment-author">Bradley Kars</span>
+              <span class="comment-time">1 hr ago</span>
+            </div>
+            <p class="comment-text">Investigating now. Looks like a runaway docker container on the Unraid host. Will isolate and restart.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <textarea placeholder="Write a comment…"></textarea>
+        <div class="composer-actions">
+          <button class="btn-send" style="padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); border: none; background: var(--teal); color: #082421; font-weight: 600; cursor: pointer;">Post</button>
+        </div>
+      </div>
+
+      <div class="details-panel">
+        <div class="kicker">Details</div>
+        <div class="detail-row"><span class="label">Ticket ID</span><span class="value">TK-2026-012</span></div>
+        <div class="detail-row"><span class="label">Status</span><span class="value">Open</span></div>
+        <div class="detail-row"><span class="label">Priority</span><span class="value">High</span></div>
+        <div class="detail-row"><span class="label">Assignee</span><span class="value">Unassigned</span></div>
+        <div class="detail-row"><span class="label">Created</span><span class="value">3 days ago</span></div>
+        <div class="detail-row"><span class="label">Updated</span><span class="value">3 hrs ago</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

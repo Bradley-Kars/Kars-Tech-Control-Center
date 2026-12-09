@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { ServerConfig, SmsConversation, SmsMessage } from '../../lib/types';
+import { useServers } from '../../hooks';
 import { 
   getPhoneDeviceInfo,
   getPhoneBattery,
@@ -57,6 +58,17 @@ function GaugeRing({ value, color }: { value: number; label?: string; color: str
   );
 }
 
+function safeNum(n: any, fallback = '?'): string {
+  if (typeof n === 'number') return n.toFixed(1);
+  return fallback;
+}
+
+function safeString(v: any): string {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  return String(v);
+}
+
 function CardSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-panel rounded-xl border border-line p-4">
@@ -67,7 +79,8 @@ function CardSection({ title, children }: { title: string; children: React.React
 }
 
 export function PhonePage({ servers }: Props) {
-  const phoneServer = servers.find(s => s.device_type === 'phone');
+  const { loading: serversLoading } = useServers();
+  const phoneServer = useMemo(() => servers.find(s => s.device_type === 'phone'), [servers]);
 
   // Phone data
   const [phoneDevice, setPhoneDevice] = useState<any>(null);
@@ -78,13 +91,13 @@ export function PhonePage({ servers }: Props) {
   const [phoneScreen, setPhoneScreen] = useState<any>(null);
   const [phoneNetwork, setPhoneNetwork] = useState<any>(null);
   const [phoneActivity, setPhoneActivity] = useState<any>(null);
-  
+ 
   // KDE Connect data
   const [kdeNotifications, setKdeNotifications] = useState<any[]>([]);
   const [kdeMpris, setKdeMpris] = useState<any>(null);
   const [kdeTelephony, setKdeTelephony] = useState<any>(null);
   const [kdeClipboard, setKdeClipboard] = useState<string>('');
-  
+ 
   // SMS state
   const [smsConversations, setSmsConversations] = useState<SmsConversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null);
@@ -93,22 +106,33 @@ export function PhonePage({ servers }: Props) {
   const [smsSending, setSmsSending] = useState(false);
   const [newSmsNumber, setNewSmsNumber] = useState('');
   const [newSmsBody, setNewSmsBody] = useState('');
-
+ 
   // Call log state
   const [callLog, setCallLog] = useState<any[]>([]);
-
+ 
   // Contacts state
   const [contacts, setContacts] = useState<any[]>([]);
-
+ 
   // SFTP state
   const [sftpPath, setSftpPath] = useState('/');
   const [sftpFiles, setSftpFiles] = useState<any[]>([]);
-
+ 
   // Connection status
   const [phoneConnected, setPhoneConnected] = useState(false);
   const [kdeConnected, setKdeConnected] = useState(false);
-
-  const batteryLevel = battery?.level || 0;
+ 
+  if (serversLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="flex flex-col items-center gap-3 text-[var(--kts-text-secondary)]">
+          <div className="animate-pulse rounded-full w-12 h-12 bg-[var(--kts-border-default)]" />
+          <p className="text-[var(--kts-font-size-sm)]">Loading phone data...</p>
+        </div>
+      </div>
+    );
+  }
+ 
+  const batteryLevel = typeof battery?.level === 'number' ? battery.level : 0;
   const batteryCharging = battery?.charging || false;
 
   const refreshPhone = useCallback(async () => {
@@ -168,7 +192,7 @@ export function PhonePage({ servers }: Props) {
       console.error('KDE Connect refresh failed:', e);
       setKdeConnected(false);
     }
-  }, [phoneServer]);
+  }, []);
 
   useEffect(() => {
     refreshPhone();
@@ -263,7 +287,7 @@ export function PhonePage({ servers }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-heading font-bold">{phoneDevice?.model || phoneServer.name}</h1>
+        <h1 className="text-xl font-heading font-bold">{String(phoneDevice?.model || phoneServer.name)}</h1>
         <div className="flex items-center gap-3 text-sm text-muted">
           <span className={`w-2 h-2 rounded-full ${phoneConnected ? 'bg-green' : 'bg-red'}`} />
           <span>ADB: {phoneConnected ? 'Connected' : 'Offline'}</span>
@@ -277,16 +301,16 @@ export function PhonePage({ servers }: Props) {
           <div className="flex items-center justify-around">
             <GaugeRing value={batteryLevel} label={batteryCharging ? 'Charging' : 'Battery'} color={batteryCharging ? '#22C55E' : '#2DD4BF'} />
             <div className="text-center">
-              <div className="text-3xl font-heading font-bold">{batteryLevel}%</div>
+              <div className="text-3xl font-heading font-bold">{String(batteryLevel)}%</div>
               <div className="text-xs text-muted">{batteryCharging ? 'Charging' : 'Discharging'}</div>
               {battery?.temperature && (
-                <div className="text-xs text-muted">{battery.temperature}°C</div>
+                <div className="text-xs text-muted">{String(battery.temperature)}°C</div>
               )}
               {phoneThermal && (phoneThermal.battery_temp_c != null || phoneThermal.cpu_temp_c != null || phoneThermal.gpu_temp_c != null) && (
                 <div className="mt-1.5 space-y-0.5 text-xs text-muted">
-                  {phoneThermal.battery_temp_c != null && <div>Battery: {phoneThermal.battery_temp_c.toFixed(1)}°C</div>}
-                  {phoneThermal.cpu_temp_c != null && <div>CPU: {phoneThermal.cpu_temp_c.toFixed(1)}°C</div>}
-                  {phoneThermal.gpu_temp_c != null && <div>GPU: {phoneThermal.gpu_temp_c.toFixed(1)}°C</div>}
+                  {phoneThermal.battery_temp_c != null && <div>Battery: {safeNum(phoneThermal.battery_temp_c)}°C</div>}
+                  {phoneThermal.cpu_temp_c != null && <div>CPU: {safeNum(phoneThermal.cpu_temp_c)}°C</div>}
+                  {phoneThermal.gpu_temp_c != null && <div>GPU: {safeNum(phoneThermal.gpu_temp_c)}°C</div>}
                 </div>
               )}
               {battery?.current_ua != null && battery.current_ua !== 0 && (
@@ -297,7 +321,7 @@ export function PhonePage({ servers }: Props) {
                 </div>
               )}
               {battery?.cycle_count != null && (
-                <div className="text-xs text-muted">Cycles: {battery.cycle_count}</div>
+                <div className="text-xs text-muted">Cycles: {safeString(battery.cycle_count)}</div>
               )}
             </div>
           </div>
@@ -312,8 +336,8 @@ export function PhonePage({ servers }: Props) {
               />
             </div>
             <div className="flex justify-between text-sm">
-              <span>{phoneStorage?.used_gb?.toFixed(1) || '?'} GB used</span>
-              <span>{phoneStorage?.free_gb?.toFixed(1) || '?'} GB free / {phoneStorage?.total_gb?.toFixed(1) || '?'} GB</span>
+              <span>{safeNum(phoneStorage?.used_gb)} GB used</span>
+              <span>{safeNum(phoneStorage?.free_gb)} GB free / {safeNum(phoneStorage?.total_gb)} GB</span>
             </div>
           </div>
         </CardSection>
@@ -327,8 +351,8 @@ export function PhonePage({ servers }: Props) {
               />
             </div>
             <div className="flex justify-between text-sm">
-              <span>{phoneMemory ? ((phoneMemory.total_mb - phoneMemory.available_mb) / 1024).toFixed(1) + ' GB used' : '? GB used'}</span>
-              <span>{phoneMemory?.available_mb ? (phoneMemory.available_mb / 1024).toFixed(1) + ' GB avail' : '? GB avail'} / {phoneMemory?.total_mb ? (phoneMemory.total_mb / 1024).toFixed(1) + ' GB' : '?'}</span>
+              <span>{safeNum(((phoneMemory?.total_mb ?? 0) - (phoneMemory?.available_mb ?? 0)) / 1024)} GB used</span>
+              <span>{safeNum((phoneMemory?.available_mb ?? 0) / 1024)} GB avail / {safeNum((phoneMemory?.total_mb ?? 0) / 1024)} GB</span>
             </div>
           </div>
         </CardSection>
@@ -339,30 +363,30 @@ export function PhonePage({ servers }: Props) {
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-muted">WiFi</span>
-              <span>{phoneNetwork?.wifi_ssid || 'Disconnected'}</span>
+              <span>{String(phoneNetwork?.wifi_ssid || 'Disconnected')}</span>
             </div>
             {phoneNetwork?.wifi_ip && (
               <div className="flex justify-between">
                 <span className="text-muted">IP</span>
-                <span className="font-mono text-xs">{phoneNetwork.wifi_ip}</span>
+                <span className="font-mono text-xs">{String(phoneNetwork.wifi_ip)}</span>
               </div>
             )}
             {phoneNetwork?.wifi_rssi && (
               <div className="flex justify-between">
                 <span className="text-muted">WiFi Signal</span>
-                <span>{phoneNetwork.wifi_rssi} dBm</span>
+                <span>{String(phoneNetwork.wifi_rssi)} dBm</span>
               </div>
             )}
             {phoneNetwork?.wifi_link_speed && (
               <div className="flex justify-between">
                 <span className="text-muted">WiFi Speed</span>
-                <span>{phoneNetwork.wifi_link_speed}</span>
+                <span>{String(phoneNetwork.wifi_link_speed)}</span>
               </div>
             )}
             {phoneNetwork?.cellular_type && phoneNetwork.cellular_level !== undefined && phoneNetwork.cellular_level > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted">Cellular</span>
-                <span>{phoneNetwork.cellular_type} (Level {phoneNetwork.cellular_level})</span>
+                <span>{String(phoneNetwork.cellular_type)} (Level {String(phoneNetwork.cellular_level)})</span>
               </div>
             )}
             {phoneNetwork?.bluetooth_on && (
@@ -386,16 +410,16 @@ export function PhonePage({ servers }: Props) {
               <>
                 <div className="flex justify-between">
                   <span className="text-muted">Model</span>
-                  <span className="font-mono">{phoneDevice.model}</span>
+                  <span className="font-mono">{String(phoneDevice.model)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted">Android</span>
-                  <span>{phoneDevice.android_version} (API {phoneDevice.api_level})</span>
+                  <span>{String(phoneDevice.android_version)} (API {String(phoneDevice.api_level)})</span>
                 </div>
                 {phoneDevice.oneui_version && (
                   <div className="flex justify-between">
                     <span className="text-muted">One UI</span>
-                    <span>{phoneDevice.oneui_version}</span>
+                    <span>{String(phoneDevice.oneui_version)}</span>
                   </div>
                 )}
               </>
@@ -407,8 +431,8 @@ export function PhonePage({ servers }: Props) {
           <div className="space-y-2 text-sm">
             {phoneActivity && (
               <>
-                <div className="font-mono text-xs">{phoneActivity.package}</div>
-                <div className="text-xs text-muted">{phoneActivity.activity}</div>
+                <div className="font-mono text-xs">{String(phoneActivity.package)}</div>
+                <div className="text-xs text-muted">{String(phoneActivity.activity)}</div>
               </>
             )}
           </div>
@@ -421,11 +445,11 @@ export function PhonePage({ servers }: Props) {
             {kdeNotifications.slice(0, 10).map((notif: any) => (
               <div key={notif.id} className="p-3 bg-ink rounded-lg border border-line text-sm">
                 <div className="font-medium text-xs">
-                  {notif.app_name && <span className="text-teal">{notif.app_name}: </span>}
-                  {notif.title || `Notification #${notif.id}`}
+                  {notif.app_name && <span className="text-teal">{safeString(notif.app_name)}: </span>}
+                  {safeString(notif.title || `Notification #${notif.id}`)}
                 </div>
                 {notif.text && (
-                  <div className="text-xs text-muted mt-1 line-clamp-2">{notif.text}</div>
+                  <div className="text-xs text-muted mt-1 line-clamp-2">{safeString(notif.text)}</div>
                 )}
               </div>
             ))}
@@ -443,9 +467,9 @@ export function PhonePage({ servers }: Props) {
           <div className="space-y-4">
             {kdeMpris.title && (
               <div>
-                <div className="font-medium">{kdeMpris.title}</div>
-                {kdeMpris.artist && <div className="text-sm text-muted">{kdeMpris.artist}</div>}
-                {kdeMpris.album && <div className="text-xs text-muted">{kdeMpris.album}</div>}
+                <div className="font-medium">{safeString(kdeMpris.title)}</div>
+                {kdeMpris.artist && <div className="text-sm text-muted">{safeString(kdeMpris.artist)}</div>}
+                {kdeMpris.album && <div className="text-xs text-muted">{safeString(kdeMpris.album)}</div>}
               </div>
             )}
             <div className="flex items-center gap-4">
@@ -507,12 +531,12 @@ export function PhonePage({ servers }: Props) {
                       }`}
                     >
                       <div className="flex justify-between items-start">
-                        <span className="font-medium text-off truncate">{conv.contact_name || conv.address}</span>
+                        <span className="font-medium text-off truncate">{safeString(conv.contact_name || conv.address)}</span>
                         <span className="text-[10px] text-muted">
                           {new Date(conv.last_timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <p className="text-xs text-muted truncate mt-0.5">{conv.last_message}</p>
+                      <p className="text-xs text-muted truncate mt-0.5">{safeString(conv.last_message)}</p>
                       {conv.unread_count > 0 && (
                         <span className="inline-block mt-1 px-1.5 py-0.5 bg-blue-500/20 text-blue-400 text-[10px] rounded-full">
                           {conv.unread_count} new
@@ -528,7 +552,7 @@ export function PhonePage({ servers }: Props) {
 {selectedConversation ? (
                   <>
                     <div className="text-xs text-muted mb-2 font-mono">
-                      {smsConversations.find(c => c.address === selectedConversation)?.contact_name || selectedConversation}
+                      {safeString(smsConversations.find(c => c.address === selectedConversation)?.contact_name || selectedConversation)}
                     </div>
                 <div className="flex-1 overflow-y-auto space-y-2 mb-3 max-h-[200px]">
                   {smsMessages.length === 0 ? (
@@ -543,7 +567,7 @@ export function PhonePage({ servers }: Props) {
                             : 'bg-ink border border-line'
                         }`}
                       >
-                        <p className="text-off">{msg.body}</p>
+                        <p className="text-off">{safeString(msg.body)}</p>
                         <span className="text-[10px] text-muted">
                           {new Date(msg.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
@@ -624,8 +648,8 @@ export function PhonePage({ servers }: Props) {
                   <div className="font-medium">
                     {kdeTelephony.is_ringing ? '📞 Incoming Call' : kdeTelephony.is_active ? '📞 Active Call' : '📵 No Active Call'}
                   </div>
-                  {kdeTelephony.number && <div className="text-sm text-muted font-mono">{kdeTelephony.number}</div>}
-                  {kdeTelephony.name && <div className="text-xs text-muted">{kdeTelephony.name}</div>}
+                  {kdeTelephony.number && <div className="text-sm text-muted font-mono">{safeString(kdeTelephony.number)}</div>}
+                  {kdeTelephony.name && <div className="text-xs text-muted">{safeString(kdeTelephony.name)}</div>}
                 </div>
               </div>
             </div>
@@ -726,8 +750,8 @@ export function PhonePage({ servers }: Props) {
                       {call.type_ === 'Incoming' ? '📞' : call.type_ === 'Missed' ? '📵' : '📤'}
                     </span>
                     <div>
-                      <div className="font-mono">{call.number}</div>
-                      {call.name && <div className="text-xs text-muted">{call.name}</div>}
+                      <div className="font-mono">{safeString(call.number)}</div>
+                      {call.name && <div className="text-xs text-muted">{safeString(call.name)}</div>}
                     </div>
                   </div>
                   <div className="text-xs text-muted">
@@ -751,9 +775,9 @@ export function PhonePage({ servers }: Props) {
               {contacts.slice(0, 50).map((contact) => (
                 <div key={contact.id} className="flex items-center justify-between p-2 bg-ink rounded text-sm">
                   <div>
-                    <div className="font-medium">{contact.display_name}</div>
+                    <div className="font-medium">{safeString(contact.display_name)}</div>
                     {contact.phone_numbers.length > 0 && (
-                      <div className="text-xs text-muted font-mono">{contact.phone_numbers[0]}</div>
+                      <div className="text-xs text-muted font-mono">{safeString(contact.phone_numbers[0])}</div>
                     )}
                   </div>
                   <div className="text-xs text-muted">{contact.phone_numbers.length} numbers</div>
@@ -786,7 +810,7 @@ export function PhonePage({ servers }: Props) {
                 >
                   <span>{file.is_dir ? '📁' : '📄'}</span>
                   <div className="flex-1 min-w-0">
-                    <div className="truncate">{file.name}</div>
+                    <div className="truncate">{safeString(file.name)}</div>
                     {!file.is_dir && file.size && (
                       <div className="text-xs text-muted">{(file.size / 1024).toFixed(1)} KB</div>
                     )}
